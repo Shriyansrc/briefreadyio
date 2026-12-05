@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- The "analyse" endpoint is a TanStack server route at POST /api/analyse (src/routes/api/analyse.ts), not a Supabase Edge Function: this stack does not use new Edge Functions.
+- AI calls use @lovable.dev/ai-gateway on the server only, with the workspace default text model.
