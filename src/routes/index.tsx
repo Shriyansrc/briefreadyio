@@ -673,8 +673,62 @@ function Tool({ auto }: { auto: boolean }) {
             </AnimatePresence>
           </section>
         )}
+        {analysis && !busy && text.trim() && <AiPanel text={text} />}
       </main>
     </>
+  );
+}
+
+function AiPanel({ text }: { text: string }) {
+  const [st, setSt] = useState<"idle" | "busy" | "done" | "err">("idle");
+  const [res, setRes] = useState<any>(null);
+  useEffect(() => {
+    setSt("idle");
+    setRes(null);
+  }, [text]);
+  const ask = async () => {
+    setSt("busy");
+    try {
+      const r = await fetch("/api/analyse", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (!r.ok) throw new Error("bad");
+      const j = await r.json();
+      if (!Array.isArray(j.questions)) throw new Error("shape");
+      setRes(j);
+      setSt("done");
+    } catch {
+      setSt("err");
+    }
+  };
+  return (
+    <section className="ai" aria-label="AI second opinion">
+      <h2 className="sh">AI second opinion</h2>
+      <p className="hint">
+        Optional. This sends the message above to an AI service. The result above is already complete without it.
+      </p>
+      {st !== "done" && (
+        <button className="go" onClick={ask} disabled={st === "busy"}>
+          {st === "busy" ? "Asking..." : "Ask the AI to sharpen the questions"}
+        </button>
+      )}
+      {st === "err" && <p className="hint">The AI could not answer right now. Everything above still works.</p>}
+      {st === "done" && res && (
+        <div>
+          {res.summary && <p className="lead">{String(res.summary)}</p>}
+          <ol className="qs">
+            {res.questions.slice(0, 10).map((q: any, i: number) => (
+              <li key={i}>
+                <b>{String(q.question || q.text || "")}</b>
+                {q.why && <span className="why">{String(q.why)}</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -767,8 +821,8 @@ function Home({ go }: { go: (auto: boolean) => void }) {
         <h2 className="sh">Why it helps</h2>
         <p className="lead wide">
           Most project problems start with a message that sounded clear and was not. Writing the questions down before
-          you quote means fewer revisions, fewer arguments about scope and a brief the client has actually agreed to. It
-          runs in your browser, so the message never leaves your device.
+          you quote means fewer revisions, fewer arguments about scope and a brief the client has actually agreed to.
+          The analysis runs in your browser. An optional AI step sends the text out only if you press its button.
         </p>
         <div className="row act">
           <button className="go" onClick={() => go(false)}>
@@ -817,14 +871,17 @@ function App() {
       </header>
       {view === "home" ? <Home go={go} /> : <Tool auto={auto} key={String(auto)} />}
       <footer className="wrap">
-        Analysis runs in your browser. Nothing is stored or sent. Letter roll adapted from{" "}
-        <a href="https://skiper-ui.com">Skiper UI</a>.
+        The analysis runs in your browser and nothing is stored. Text is sent anywhere only if you press the AI button.
+        Letter roll adapted from <a href="https://skiper-ui.com">Skiper UI</a>.
       </footer>
     </div>
   );
 }
 
 const CSS = `
+.ai{margin-top:56px;padding-top:26px;border-top:1px solid var(--line)}
+.ai .why{display:block;font-weight:400;opacity:.7;font-size:15px}
+
 :root{--ink:#222220;--paper:#F5F3ED;--panel:#FBFAF6;--line:#D9D5C8;--green:#C9E85A;--gtint:#E3EFB4;--atint:#F2DFA6;--amber:#8A5E00;--moss:#4F6A10;--terra:#A8503A;--head:'Archivo Black',sans-serif;--body:'Instrument Sans',sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55}
