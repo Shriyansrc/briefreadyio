@@ -453,7 +453,8 @@ function Tool({ auto }: { auto: boolean }) {
   return (
     <>
       <main className="wrap">
-        <h1>What did the client actually say?</h1>
+        <p className="mono step">Step 1 of 2</p>
+        <h1>Paste what the client sent.</h1>
         <p className="sub">
           Paste the message. BriefReady separates what is settled from what is vague and from what nobody mentioned,
           then drafts the brief and the questions to send back.
@@ -746,105 +747,254 @@ const STEPS = [
 const HOME_MSG =
   "We want a modern website for our clothing brand. We need it ASAP. Budget is around 25k. Our customers are college students in Kolkata.";
 
+const CUBES = [
+  { x: 58, y: 6, s: 64, sp: 0.35, c: "cy", d: 26, b: 0 },
+  { x: 76, y: 14, s: 170, sp: 0.12, c: "cw", d: 40, b: 0 },
+  { x: 90, y: 3, s: 80, sp: 0.5, c: "cy", d: 22, b: 0 },
+  { x: 84, y: 56, s: 120, sp: 0.8, c: "ck", d: 34, b: 5, m: 1 },
+  { x: 66, y: 44, s: 90, sp: 0.3, c: "cy", d: 30, b: 0 },
+  { x: 48, y: 74, s: 60, sp: 0.6, c: "cw", d: 24, b: 0 },
+  { x: 92, y: 88, s: 190, sp: 1, c: "cw", d: 46, b: 7, m: 1 },
+  { x: 4, y: 82, s: 74, sp: 0.45, c: "ck", d: 28, b: 2, m: 1 },
+  { x: 30, y: 30, s: 46, sp: 0.7, c: "cy", d: 20, b: 3, m: 1 },
+];
+const FACES = [
+  "rotateY(0deg) translateZ(calc(var(--s) / 2))",
+  "rotateY(180deg) translateZ(calc(var(--s) / 2))",
+  "rotateY(90deg) translateZ(calc(var(--s) / 2))",
+  "rotateY(-90deg) translateZ(calc(var(--s) / 2))",
+  "rotateX(90deg) translateZ(calc(var(--s) / 2))",
+  "rotateX(-90deg) translateZ(calc(var(--s) / 2))",
+];
+
+function Scene() {
+  const refs = useRef<(HTMLDivElement | null)[]>([]);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    const draw = () => {
+      raf = 0;
+      const y = window.scrollY;
+      CUBES.forEach((c, i) => {
+        const el = refs.current[i];
+        if (!el) return;
+        const ty = Math.sin(y * 0.004 * c.sp + i * 1.7) * 160 * c.sp - y * 0.06 * c.sp;
+        el.style.transform = "translate3d(0," + ty.toFixed(1) + "px,0) rotate(" + (y * 0.02 * c.sp).toFixed(1) + "deg)";
+      });
+    };
+    const on = () => {
+      if (!raf) raf = requestAnimationFrame(draw);
+    };
+    draw();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+  return (
+    <div className="scene" aria-hidden="true">
+      {CUBES.map((c, i) => (
+        <div
+          key={i}
+          className={"cwrap" + (c.m ? " hide-sm" : "")}
+          style={{
+            left: c.x + "vw",
+            top: c.y + "vh",
+            width: c.s,
+            height: c.s,
+            filter: c.b ? "blur(" + c.b + "px)" : undefined,
+          }}
+        >
+          <div
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            className="mover"
+          >
+            <div
+              className={"cube " + c.c}
+              style={{ animationDuration: c.d + "s", animationDelay: "-" + i * 4 + "s", ["--s" as any]: c.s + "px" }}
+            >
+              {FACES.map((t, k) => (
+                <i key={k} className={"face f" + (k >> 1)} style={{ transform: t }} />
+              ))}
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Circled({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="circ">
+      {children}
+      <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+        <motion.path
+          d="M6 22 C 4 6, 60 -2, 92 8 C 104 16, 88 38, 46 36 C 14 34, -2 22, 14 10"
+          fill="none"
+          stroke="#20201E"
+          strokeWidth="1.6"
+          vectorEffect="non-scaling-stroke"
+          initial={{ pathLength: 0 }}
+          whileInView={{ pathLength: 1 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.8, delay: 0.5, ease: "easeInOut" }}
+        />
+      </svg>
+    </span>
+  );
+}
+
+function HomeMessage({ a }: { a: Analysis }) {
+  const out: React.ReactNode[] = [];
+  let at = 0;
+  a.vague.forEach((v, i) => {
+    if (v.start < at) return;
+    out.push(HOME_MSG.slice(at, v.start));
+    out.push(<Circled key={i}>{HOME_MSG.slice(v.start, v.end)}</Circled>);
+    at = v.end;
+  });
+  out.push(HOME_MSG.slice(at));
+  return <>{out}</>;
+}
+
 function Home({ go }: { go: (auto: boolean) => void }) {
   const a = useMemo(() => analyse(HOME_MSG), []);
-  const qs = useMemo(() => questionsFor(a).slice(0, 3), [a]);
-  const rise = {
-    initial: { opacity: 0, y: 16 },
-    whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, margin: "-60px" },
-    transition: { duration: 0.5 },
-  };
+  const qs = useMemo(() => questionsFor(a), [a]);
+  const settled =
+    a.points
+      .filter((p) => p.status === "Confirmed")
+      .map((p) => p.area)
+      .join(", ") || "Nothing firm yet";
+  const vague = a.vague.map((v) => v.word).join(", ") || "None";
+  const missing =
+    a.points
+      .filter((p) => p.status === "Missing")
+      .map((p) => p.area)
+      .join(", ") || "Nothing";
+  const rows: [string, string][] = [
+    ["Settled", settled],
+    ["Vague", vague],
+    ["Nobody said", missing],
+    [
+      "Send back",
+      qs
+        .slice(0, 2)
+        .map((q) => q.text)
+        .join(" "),
+    ],
+  ];
   return (
-    <main className="wrap home">
-      <motion.section
-        className="intro"
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <p className="eyebrow">For freelancers and small studios</p>
-        <h1>Clients send vague messages. Get a clear brief back.</h1>
-        <p className="sub">
-          BriefReady reads a client request, shows what is settled, what is vague and what nobody said, then writes the
-          brief and the questions to send back. You stop guessing what "modern" means.
+    <main className="home">
+      <section className="hero hwrap">
+        <p className="mono eyebrow">For freelancers and small studios</p>
+        <h1 className="hero-h">
+          <span className="strike">Vague</span> client message in. <span className="hl">Clear brief out.</span>
+        </h1>
+        <p className="hero-p">
+          Paste what the client sent. BriefReady marks what is settled, what is vague and what nobody said, then writes
+          the brief and the questions to send back.
         </p>
         <div className="row act">
           <button className="go big" onClick={() => go(false)}>
             <TextRoll>Start with a client message</TextRoll>
           </button>
           <button className="link" onClick={() => go(true)}>
-            Or see it with an example
+            See an example
           </button>
         </div>
-      </motion.section>
+        <p className="mono scrollhint">Scroll</p>
+      </section>
 
-      <motion.section className="sect" {...rise}>
-        <h2 className="sh">A real example</h2>
-        <p className="lead">This is the engine running on a real message, not a picture.</p>
-        <div className="ba">
-          <div className="label">The client wrote</div>
-          <p className="orig small">
-            <Marked text={HOME_MSG} a={a} />
-          </p>
-          <div className="label">BriefReady asks</div>
-          <ol className="qs compact">
-            {qs.map((q, i) => (
-              <li key={i}>
-                <span className="qn">{i + 1}</span>
-                <div>
-                  <b>{q.text}</b>
-                  <small>{q.why}</small>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </motion.section>
-
-      <motion.section className="sect" {...rise}>
-        <h2 className="sh">How it works</h2>
-        <ol className="how">
+      <section className="hwrap block" id="how">
+        <p className="mono eyebrow">How it works</p>
+        <ol className="steps">
           {STEPS.map(([t, d], i) => (
-            <li key={t}>
-              <span className="qn">{i + 1}</span>
+            <motion.li
+              key={t}
+              initial={{ opacity: 0, x: 60 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, margin: "-80px" }}
+              transition={{ duration: 0.6, delay: i * 0.08 }}
+            >
+              <span className="bignum">0{i + 1}</span>
               <div>
-                <b>{t}</b>
+                <h2>{t}</h2>
                 <p>{d}</p>
               </div>
-            </li>
+            </motion.li>
           ))}
         </ol>
-      </motion.section>
+      </section>
 
-      <motion.section className="sect" {...rise}>
-        <h2 className="sh">Why it helps</h2>
-        <p className="lead wide">
-          Most project problems start with a message that sounded clear and was not. Writing the questions down before
-          you quote means fewer revisions, fewer arguments about scope and a brief the client has actually agreed to.
+      <section className="hwrap block ex" id="example">
+        <div className="ex-l">
+          <p className="mono eyebrow">A real example</p>
+          <h2 className="ex-h">Here is your brief.</h2>
+          <motion.div
+            className="paper"
+            initial={{ opacity: 0, rotate: -6, y: 30 }}
+            whileInView={{ opacity: 1, rotate: -2.2, y: 0 }}
+            viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration: 0.7 }}
+          >
+            <p>
+              <HomeMessage a={a} />
+            </p>
+          </motion.div>
+          <p className="note-hand">any message, any mess</p>
+        </div>
+        <div className="ex-r">
+          {rows.map(([k, v], i) => (
+            <motion.div
+              className="xrow"
+              key={k}
+              initial={{ opacity: 0, x: 90 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, margin: "-60px" }}
+              transition={{ duration: 0.55, delay: 0.25 + i * 0.12 }}
+            >
+              <span className="mono">{k}</span>
+              <p>{v}</p>
+            </motion.div>
+          ))}
+        </div>
+      </section>
+
+      <section className="hwrap block end">
+        <h2 className="end-h">Stop guessing what "modern" means.</h2>
+        <p className="hero-p">
           The analysis runs in your browser. An optional AI step sends the text out only if you press its button.
         </p>
         <div className="row act">
-          <button className="go" onClick={() => go(false)}>
+          <button className="go big" onClick={() => go(false)}>
             <TextRoll>Try it now</TextRoll>
           </button>
         </div>
-      </motion.section>
+      </section>
     </main>
   );
 }
 
+const FAV =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAACXBIWXMAAAAAAAAAAQCEeRdzAAADZElEQVR4nO1WS0/UUBjt7WvaGQbKwGiCPARNcAcu1BgXPpbqFuMfwIUbJSSoiIk7AxJNxGiQjYnGhQaV+FoaFBeIEB5BQzBmJLrwmWFgOtPePjydCoGZDhQSEhfeVXvb75zvdb57SU3NVmYjF7+h6P8J/m0ClmUJIbZtr2xvZ9Z6CFRVNQyTkBXhCREFUZIClmXlo/EmgMHO+jqlWDENk8lDgl2d0pmZmVhsJhQKchznyeFBgOSkUunzrWf37jtAtTlYupRL7ZE9/IbNRCLR+/Bxe0enaZqeHN4RwOl0Om0ZyJMKIOwEZZnjedce6Lquu58kSWo8cTIQEFvOtIbDYb8EDgrLunV2CYaGR5LJJJd5Nkyzprq6vHwLaOC4Ov/76JHDXddvfP/+QxCELA5fbQqalpZz4xMTwWAQ5jrVKysqXjzrUxTFMAwkyg0FD7m2fnWgKEWlpaWyLONZ07TKyopAIABnAVqoRMfH3n358lUUxTWkaNF5JtPsXdeuUkqJ80oAGo1GZVnCDnwfGx1qu3BR12kwKOcGsQrBYodWVVUyLNrJdZBQTUMX8DyPwty5e29wcCgcLlhPihYDnpqa1nSNJU6RTcssKiwsKytDkZG0zs4re3bvampukTJJWxsBs9CXp5qaJyffo8hwE69onp7um4cO7k/MzSXiPxuONdx/0Dsw8KagIDsOv0VOp9JJVWUyigMBdZa+ROT29m01L1/2kxzZ+y3y5Y5LyQXRwf1IpHhHbe38/DzUCyrIf3Y2AdnkAuQlsACDSYRZxDlZqq+vA/qikvEtlUq5/iqR0o/TU/2vXodCIb9dBCDonhMKiiM8Q7jM1jJLjA1RgiZsk9LhobeYE/F43K3Q6gRAx2zpvtXz5OkzJDo3rZl//k6kWOzz8MgI9IyBapr+2tTRp8096nsOMwd9heOEMJACHOd4Ka2ZAu+vBsCMRriyTZF8J0G2N+grRxxcPGHkngjLCABomkwoyN5ur95cIlBq+6Bw0iUI5Nsvevz0p6Rq4fhYSpMdgc3YwCwu5EsUXqeWZwFygxAFVqeOoe0kdJkJv/xXHGckrVuNbTGRJ5bN+AjAgYQAdMOGIcyzspQdAXG0yox+UFe7TmQvhCoHPJTmrYOQzK4NPrO8hmneW8U68L3Xht/s/gDWjr2ArhxgNQAAAABJRU5ErkJggg==";
+
 function App() {
-  useEffect(() => {
-    const l = document.createElement("link");
-    l.rel = "stylesheet";
-    l.href = "https://fonts.googleapis.com/css2?family=Archivo+Black&family=Instrument+Sans:wght@400;600&display=swap";
-    document.head.appendChild(l);
-    setView(location.hash === "#/tool" ? "tool" : "home");
-  }, []);
   const [view, setView] = useState<"home" | "tool">("home");
   const [auto, setAuto] = useState(false);
   useEffect(() => {
+    const l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href =
+      "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Caveat:wght@600&family=JetBrains+Mono:wght@400;600&family=Instrument+Sans:wght@400;600&display=swap";
+    document.head.appendChild(l);
+    document.querySelectorAll('link[rel~="icon"]').forEach((n) => n.remove());
+    const ic = document.createElement("link");
+    ic.rel = "icon";
+    ic.type = "image/png";
+    ic.href = FAV;
+    document.head.appendChild(ic);
+    setView(location.hash === "#/tool" ? "tool" : "home");
     const f = () => setView(location.hash === "#/tool" ? "tool" : "home");
     window.addEventListener("hashchange", f);
     return () => window.removeEventListener("hashchange", f);
@@ -854,23 +1004,30 @@ function App() {
     location.hash = "#/tool";
     window.scrollTo(0, 0);
   };
+  const jump = (id: string) => {
+    const doit = () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    if (view !== "home") {
+      location.hash = "#/";
+      setTimeout(doit, 80);
+    } else doit();
+  };
   return (
     <div className="page">
+      <Scene />
       <header className="top">
-        <a className="logo" href="#/">
-          briefready
+        <a className="logo mono" href="#/">
+          BRIEFREADY
         </a>
-        <nav>
-          <a href="#/" className={view === "home" ? "cur" : ""}>
-            Home
-          </a>
-          <a href="#/tool" className={view === "tool" ? "cur" : ""} onClick={() => setAuto(false)}>
-            Tool
-          </a>
+        <nav className="mono">
+          <button onClick={() => jump("how")}>How it works</button>
+          <button onClick={() => jump("example")}>Example</button>
+          <button onClick={() => go(false)} className={view === "tool" ? "cur" : ""}>
+            Start
+          </button>
         </nav>
       </header>
       {view === "home" ? <Home go={go} /> : <Tool auto={auto} key={String(auto)} />}
-      <footer className="wrap">
+      <footer className="wrap mono">
         The analysis runs in your browser and nothing is stored. Text is sent anywhere only if you press the AI button.
         Letter roll adapted from <a href="https://skiper-ui.com">Skiper UI</a>.
       </footer>
@@ -965,6 +1122,72 @@ footer{padding:60px 22px 28px;font-size:13px;opacity:.6}
 .how b{display:block;font-size:19px}.how p{margin:2px 0 0;opacity:.8;max-width:34em}
 .home footer,.page>footer{margin-top:20px}
 .samples{font-size:14px;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:baseline}.samples .link{font-size:14px}
+:root{--head:'Archivo',sans-serif;--paper:#EAE7DF;--panel:#F3F1EA;--line:#CFCABB;--ink:#20201E;--yel:#E9CD4B;--mono:'JetBrains Mono',monospace}
+html,body{background:var(--paper)}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.09;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.page{position:relative;z-index:1;overflow-x:clip}
+.mono{font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:600}
+h1,h2,.logo,.n b,.qn,.bignum{font-family:var(--head);font-stretch:125%;font-weight:850}
+.top{max-width:none;padding:22px clamp(20px,4vw,56px);border-bottom:0}
+.top .logo{font-stretch:100%;font-weight:600;color:var(--ink);text-decoration:none;opacity:1}
+.top nav{gap:28px;font-size:12px}
+.top nav button{font:inherit;letter-spacing:inherit;text-transform:inherit;background:none;border:0;padding:0;color:var(--ink);opacity:.7;cursor:pointer}
+.top nav button:hover,.top nav button.cur{opacity:1}
+.scene{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.cwrap{position:absolute;perspective:700px}
+.mover{width:100%;height:100%;will-change:transform}
+.cube{position:relative;width:var(--s);height:var(--s);transform-style:preserve-3d;animation:spin linear infinite}
+.face{position:absolute;inset:0;border:1px solid var(--ink);backface-visibility:visible}
+.cube.cw{--a:#F3F1EA;--b:#E3DFD3;--c:#F8F6F0}
+.cube.cy{--a:var(--yel);--b:#F3F1EA;--c:#D9BC36}
+.cube.ck{--a:#20201E;--b:#F3F1EA;--c:#3A3A36}
+.face.f0{background:var(--a)}.face.f1{background:var(--b)}.face.f2{background:var(--c)}
+@keyframes spin{from{transform:rotateX(-20deg) rotateY(0deg) rotateZ(0deg)}to{transform:rotateX(340deg) rotateY(360deg) rotateZ(120deg)}}
+.hwrap{max-width:1240px;margin:0 auto;padding:0 clamp(20px,4vw,56px)}
+.hero{min-height:84vh;display:flex;flex-direction:column;justify-content:center;padding-top:30px;padding-bottom:60px;position:relative}
+.eyebrow{margin:0 0 18px;opacity:.75}
+.hero-h{font-size:clamp(40px,8.6vw,118px);line-height:.98;letter-spacing:-.035em;margin:0 0 30px;max-width:11em}
+.hero-p{max-width:30em;font-size:clamp(17px,1.5vw,21px);margin:0 0 6px;opacity:.9}
+.strike{position:relative;display:inline-block;animation:fadeg 1s .5s forwards}
+.strike::after{content:'';position:absolute;left:-4%;right:-3%;top:54%;height:.1em;background:var(--ink);border-radius:.1em;transform-origin:left;transform:rotate(-2deg) scaleX(0);animation:strike .6s .5s cubic-bezier(.6,0,.2,1) forwards}
+@keyframes strike{to{transform:rotate(-2deg) scaleX(1)}}
+@keyframes fadeg{to{color:#8E8D86}}
+.hl{background:linear-gradient(var(--yel),var(--yel)) no-repeat 0 90%/0 .32em;-webkit-box-decoration-break:clone;box-decoration-break:clone;animation:hl .8s 1.2s ease-out forwards}
+@keyframes hl{to{background-size:100% .32em}}
+.scrollhint{position:absolute;bottom:18px;left:clamp(20px,4vw,56px);opacity:.5}
+.scrollhint::after{content:'';display:block;width:1px;height:34px;background:var(--ink);margin-top:8px;animation:drip 1.8s ease-in-out infinite;transform-origin:top}
+@keyframes drip{0%{transform:scaleY(0)}60%{transform:scaleY(1)}100%{transform:scaleY(1);opacity:0}}
+.go.big{padding:16px 30px;font-size:18px}
+.block{padding-top:clamp(60px,10vw,130px);padding-bottom:20px}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:clamp(70px,12vw,160px) 1fr;align-items:baseline;gap:20px;padding:26px 0;border-top:1px solid var(--ink)}
+.steps li:nth-child(2){padding-left:clamp(0px,8vw,120px)}.steps li:nth-child(3){padding-left:clamp(0px,16vw,240px)}
+.bignum{font-size:clamp(44px,8vw,110px);line-height:.9;color:var(--ink)}
+.steps h2{font-size:clamp(24px,3.4vw,44px);margin:0 0 6px}.steps p{margin:0;max-width:30em;opacity:.85}
+.ex{display:grid;grid-template-columns:1fr 1.1fr;gap:clamp(30px,6vw,90px);align-items:start}
+.ex-h{font-size:clamp(34px,5.4vw,72px);line-height:1;letter-spacing:-.03em;margin:0 0 40px}
+.paper{background:#DDD9CC;padding:24px 28px;font-size:clamp(17px,1.5vw,20px);line-height:1.9;max-width:30em}
+.paper p{margin:0}
+.circ{position:relative;display:inline-block}
+.circ svg{position:absolute;left:-10%;top:-22%;width:120%;height:150%;overflow:visible;pointer-events:none}
+.note-hand{font-family:'Caveat',cursive;font-size:30px;margin:26px 0 0 40px;transform:rotate(-4deg);font-weight:600}
+.ex-r{padding-top:clamp(0px,6vw,90px)}
+.xrow{border-top:1px solid var(--ink);padding:14px 0 22px}
+.xrow .mono{opacity:.65;font-size:11px}
+.xrow p{margin:6px 0 0;font-size:clamp(19px,2.2vw,28px);line-height:1.25;font-weight:600}
+.end{padding-bottom:40px}
+.end-h{font-size:clamp(32px,5.6vw,76px);line-height:1;letter-spacing:-.03em;margin:0 0 20px;max-width:12em}
+.step{margin:50px 0 0;opacity:.7}
+.input{background:var(--panel);transform:rotate(-.45deg);padding:22px 24px 18px}
+.gone{border:0;border-top:2px solid var(--terra);padding:18px 0 0}
+.wrap h1{font-size:clamp(34px,5.6vw,68px);line-height:1;margin:10px 0 18px}
+footer{opacity:.6;font-size:11px}
+.page>footer{position:relative}
+@media(max-width:760px){.ex{grid-template-columns:1fr}.hide-sm{display:none}.top nav{gap:16px}.top nav button:first-child{display:none}.hero{min-height:78vh}}
+@media(prefers-reduced-motion:reduce){.cube{animation:none}.strike::after{animation:none;transform:rotate(-2deg) scaleX(1)}.strike{animation:none;color:#8E8D86}.hl{animation:none;background-size:100% .32em}.scrollhint::after{animation:none}}
+.page{position:relative;isolation:isolate}.page>*:not(.scene){position:relative;z-index:1}
+.page>footer a{color:var(--ink)}
+.page>.top{position:relative}
 `;
 
 function Page() {
