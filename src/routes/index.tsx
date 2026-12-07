@@ -1525,10 +1525,13 @@ footer{opacity:.6;font-size:11px}
 
 .notes li,.notes li q,.notes li blockquote,.notes li p{font-size:19px;font-weight:600;line-height:1.4;color:var(--ink)}
 .notes li .tag,.notes li .tagline{font-weight:700}
-.notes li small,.notes li .why{font-size:16px;font-weight:600;color:#3d3d39}
+.notes li small,.notes li .why{font-size:17px;font-weight:600;color:#2e2e2b;opacity:1}
+.dl small,.qs small,.pl small{opacity:1}
+.tag{font-size:13px}
+.hint{opacity:1;font-size:18px;font-weight:500}
 .qs li,.qs .ed textarea{font-size:20px;font-weight:600;line-height:1.4}
 .dl .dt,.dl .dr,.dl li{font-size:20px;font-weight:600;line-height:1.4}
-.dl .dt{font-size:20px}.dl small{font-size:16px;font-weight:600;color:#3d3d39}
+.dl .dt{font-size:20px}.dl small{font-size:17px;font-weight:600;color:#2e2e2b}
 .pl li,.pl q{font-size:18px;font-weight:600;line-height:1.4;color:var(--ink)}
 .pl .none{font-weight:600;color:#6F6E68;font-size:17px}
 .pl>strong,.pl>b,.pl>h3{font-size:15px;font-weight:700}
