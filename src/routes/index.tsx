@@ -1522,6 +1522,19 @@ footer{opacity:.6;font-size:11px}
 .pl em.confirmed{color:var(--moss)}.pl em.unclear{color:var(--amber)}
 .pl .none{margin:0;color:#8E8D86}
 @media(max-width:640px){.pl{grid-template-columns:1fr}}
+
+.notes li,.notes li q,.notes li blockquote,.notes li p{font-size:19px;font-weight:600;line-height:1.4;color:var(--ink)}
+.notes li .tag,.notes li .tagline{font-weight:700}
+.notes li small,.notes li .why{font-size:16px;font-weight:600;color:#3d3d39}
+.qs li,.qs .ed textarea{font-size:20px;font-weight:600;line-height:1.4}
+.dl .dt,.dl .dr,.dl li{font-size:20px;font-weight:600;line-height:1.4}
+.dl .dt{font-size:20px}.dl small{font-size:16px;font-weight:600;color:#3d3d39}
+.pl li,.pl q{font-size:18px;font-weight:600;line-height:1.4;color:var(--ink)}
+.pl .none{font-weight:600;color:#6F6E68;font-size:17px}
+.pl>strong,.pl>b,.pl>h3{font-size:15px;font-weight:700}
+.bf textarea{font-size:19px;font-weight:600;line-height:1.45}
+.rv-l .orig{font-weight:600}
+@media(max-width:560px){.notes li,.notes li q,.qs li,.qs .ed textarea,.dl .dt,.pl li,.pl q{font-size:18px}}
 `;
 
 function Page() {
