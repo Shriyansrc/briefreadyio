@@ -260,6 +260,154 @@ function briefFor(a: Analysis): { area: string; text: string }[] {
   return rows;
 }
 
+interface Deliv {
+  label: string;
+  src: string;
+  ok: boolean;
+}
+const DELIV_RULES: { re: RegExp; items: string[] }[] = [
+  {
+    re: /\b(websites?|web ?site|web ?pages?|landing page|web app|portfolio|site)\b/i,
+    items: [
+      "Designed and built pages, with the exact page list agreed",
+      "Layouts that work on phone and desktop",
+      "Contact form or enquiry button that reaches the client",
+      "Domain and hosting set up and live",
+      "Page titles and descriptions for search",
+    ],
+  },
+  {
+    re: /\b(logo|branding|brand identity|brand kit)\b/i,
+    items: ["Logo options, number agreed up front", "Final logo files (PNG, SVG, PDF)", "Colour and font list"],
+  },
+  {
+    re: /\b(posters?|flyers?|brochures?|banners?|print|menu cards?|packaging|visiting cards?|business cards?)\b/i,
+    items: ["Designs for each print item, sizes agreed", "Print-ready PDF files", "Editable source files"],
+  },
+  {
+    re: /\b(mobile app|android|ios|app)\b/i,
+    items: [
+      "Working app build the client can install",
+      "Test on at least one real phone",
+      "Store listing or install steps",
+    ],
+  },
+  {
+    re: /\b(book(?:ing|ings)?|appointments?|reservations?|table)\b/i,
+    items: ["Booking flow from choosing a slot to confirmation", "Booking list the client can see"],
+  },
+  {
+    re: /\b(payments?|upi|checkout|cart|stripe|razorpay|online store|e-?commerce|shop|store|shopify|woocommerce)\b/i,
+    items: [
+      "Payment set up and one real test payment",
+      "Product or service listing with prices",
+      "Order or payment notification to the client",
+    ],
+  },
+  {
+    re: /\b(logins?|sign[- ]?up|accounts?|members?)\b/i,
+    items: ["Sign up and log in working", "Password reset working"],
+  },
+  {
+    re: /\b(admin|dashboard|cms|edit(?:able)? (?:the )?(?:content|text))\b/i,
+    items: ["Way for the client to edit content without us", "Short how-to for editing"],
+  },
+  {
+    re: /\b(photos?|images?|videos?|content|copy|text|write|blog)\b/i,
+    items: [
+      "Written copy, photos and videos collected from the client",
+      "Clear note of who supplies each piece and by when",
+    ],
+  },
+  {
+    re: /\b(social media|instagram|facebook|reels?|posts?|linkedin|youtube)\b/i,
+    items: ["Social posts or profile assets, count agreed", "Sizes for each platform"],
+  },
+  {
+    re: /\b(seo|google ranking|ads?|campaign)\b/i,
+    items: ["Search or ad set-up checklist done", "First report to the client"],
+  },
+];
+const DELIV_STANDARD = [
+  "Revision rounds agreed in writing, with the number",
+  "Named person who gives the final approval",
+  "Final files and logins handed over",
+  "Short handover note: what was built and how to use it",
+];
+function deliverablesFor(text: string, a: Analysis): Deliv[] {
+  const out: Deliv[] = [];
+  const seen = new Set<string>();
+  for (const r of DELIV_RULES) {
+    const m = r.re.exec(text);
+    if (!m) continue;
+    const sent = (text.match(/[^.!?\n]+[.!?]?/g) || []).find((x) => x.includes(m[0])) || m[0];
+    const pt = a.points.find((p) => p.start >= 0 && p.quote.includes(sent.trim()));
+    for (const it of r.items)
+      if (!seen.has(it)) {
+        seen.add(it);
+        out.push({ label: it, src: '"' + sent.trim().slice(0, 90) + '"', ok: pt?.status === "Confirmed" });
+      }
+  }
+  for (const ar of ["Budget", "Deadline", "Decision maker"]) {
+    const p = a.points.find((x) => x.area === ar && x.status === "Confirmed");
+    out.unshift({
+      label: ar + ": " + (p ? p.quote : "To be confirmed"),
+      src: p ? '"' + p.quote.slice(0, 90) + '"' : "Not stated in the message",
+      ok: !!p,
+    });
+  }
+  for (const it of DELIV_STANDARD)
+    out.push({ label: it, src: "Not stated in the message. A usual item to agree.", ok: false });
+  return out;
+}
+
+const MON = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
+const EXTRACT: { key: string; label: string; re: RegExp }[] = [
+  {
+    key: "deliv",
+    label: "Deliverables",
+    re: new RegExp(
+      DELIV_RULES.map((r) => r.re.source)
+        .slice(0, 4)
+        .join("|"),
+      "i",
+    ),
+  },
+  {
+    key: "feat",
+    label: "Features",
+    re: /\b(logins?|sign[- ]?up|payments?|upi|booking|book|search|cart|checkout|admin|dashboard|whatsapp|blog|gallery|contact form|notifications?|chat|reviews?|filters?)\b/i,
+  },
+  {
+    key: "cons",
+    label: "Constraints",
+    re: /\b(must|only|cannot|can't|no more than|at least|not too|without|budget|within|shopify|wordpress|wix|webflow|react|android|ios)\b|(?:₹|rs\.?|inr|\$|usd)\s?\d/i,
+  },
+  {
+    key: "date",
+    label: "Dates",
+    re: new RegExp(
+      "\\b\\d{1,2}(?:st|nd|rd|th)?\\s+" +
+        MON +
+        "|\\b" +
+        MON +
+        "\\s+\\d{1,2}|\\b(?:by|before|on|until)\\s+(?:next\\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month)|\\bend of (?:the )?month|\\bin \\d+ (?:days?|weeks?)|\\b\\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?\\b",
+      "i",
+    ),
+  },
+  {
+    key: "resp",
+    label: "Responsibilities",
+    re: /\b(?:we|i|you)(?:'ll| will| shall)\s+(?:provide|send|write|handle|share|give|pay|approve|supply|prepare)|\b(?:you|we) (?:should|need to|have to) (?:send|provide|write)|\bwill be (?:provided|sent|supplied)|\bour (?:team|partner) will\b/i,
+  },
+];
+function extractFor(a: Analysis): { label: string; quotes: { q: string; status: Status }[] }[] {
+  return EXTRACT.map((e) => ({
+    label: e.label,
+    quotes: a.points.filter((p) => p.start >= 0 && e.re.test(p.quote)).map((p) => ({ q: p.quote, status: p.status })),
+  }));
+}
+
 const EXAMPLE = `Hi, we want a modern website for our clothing brand. It should look clean and professional, like Zara but cheaper. We need a few pages and it should be easy to use for our customers. We want it quickly, ASAP if possible. Budget is around 25k. Our customers are college students in Kolkata. We will provide the photos.`;
 
 const SAMPLES: { label: string; text: string }[] = [
@@ -274,7 +422,7 @@ const SAMPLES: { label: string; text: string }[] = [
   },
 ];
 
-type Tab = "review" | "brief" | "questions";
+type Tab = "review" | "brief" | "questions" | "deliver";
 const STAGGER = 0.03;
 function TextRoll({ children }: { children: string }) {
   const chars = children.split("");
@@ -382,6 +530,10 @@ function Tool({ auto }: { auto: boolean }) {
   const [copied, setCopied] = useState("");
   const [hint, setHint] = useState("");
   const [runId, setRunId] = useState(0);
+  const [done, setDone] = useState<Record<string, boolean>>({});
+  const [qs, setQs] = useState<(Question & { id: number })[]>([]);
+  const [dl, setDl] = useState<{ id: number; label: string; src: string; ok: boolean }[]>([]);
+  const nid = useRef(1);
   const out = useRef<HTMLElement>(null);
   useEffect(() => {
     if (auto) {
@@ -395,7 +547,13 @@ function Tool({ auto }: { auto: boolean }) {
     analysis?.points.forEach((p) => c[p.status]++);
     return c;
   }, [analysis]);
-  const questions = useMemo(() => (analysis ? questionsFor(analysis) : []), [analysis]);
+  const delivText = () =>
+    `DELIVERABLES CHECKLIST${name ? " - " + name : ""}\n\n` +
+    dl
+      .filter((d) => d.label.trim())
+      .map((d) => `[${done[d.id] ? "x" : " "}] ${d.label}${d.ok ? "" : " (To be confirmed)"}`)
+      .join("\n") +
+    "\n\nAgree this list with the client before starting.";
 
   function run(t = text) {
     if (t.trim().length < 15) {
@@ -410,6 +568,13 @@ function Tool({ auto }: { auto: boolean }) {
       setAnalysis(a);
       setSource(t);
       setBrief(briefFor(a));
+      setDone({});
+      setQs(
+        questionsFor(a)
+          .slice(0, 8)
+          .map((q) => ({ ...q, id: nid.current++ })),
+      );
+      setDl(deliverablesFor(t, a).map((d) => ({ ...d, id: nid.current++ })));
       setBusy(false);
       setTab("review");
       setRunId((x) => x + 1);
@@ -422,10 +587,13 @@ function Tool({ auto }: { auto: boolean }) {
   };
   const briefText = () =>
     `PROJECT BRIEF${name ? " - " + name : ""}\n\n` +
-    brief.map((b) => `${b.area.toUpperCase()}\n${b.text.trim() || "[still to confirm with client]"}`).join("\n\n");
+    brief.map((b) => `${b.area.toUpperCase()}\n${b.text.trim() || "To be confirmed"}`).join("\n\n");
   const wa = () =>
     `Hi${name ? " " + name : ""}, thanks for the details. Before we start, a few quick questions so we build exactly what you want:\n\n` +
-    questions.map((q, i) => `${i + 1}. ${q.text}`).join("\n") +
+    qs
+      .filter((q) => q.text.trim())
+      .map((q, i) => `${i + 1}. ${q.text}`)
+      .join("\n") +
     `\n\nOnce we have these, we will send you a written brief to approve.`;
   function download() {
     const u = URL.createObjectURL(new Blob([briefText()], { type: "text/plain" }));
@@ -535,7 +703,8 @@ function Tool({ auto }: { auto: boolean }) {
                 [
                   ["review", "Review"],
                   ["brief", "Brief"],
-                  ["questions", "Questions " + questions.length],
+                  ["questions", "Questions " + qs.length],
+                  ["deliver", "Deliverables " + dl.length],
                 ] as [Tab, string][]
               ).map(([k, l]) => (
                 <button
@@ -551,50 +720,75 @@ function Tool({ auto }: { auto: boolean }) {
             </div>
             <AnimatePresence mode="wait">
               {tab === "review" && (
-                <motion.div key="review" {...fade}>
-                  <p className="orig">
-                    <Marked text={source} a={analysis} active={active} />
-                  </p>
-                  <ol className="notes">
-                    {shown.map((p, i) => (
-                      <motion.li
-                        key={p.id}
-                        className={p.status.toLowerCase()}
-                        tabIndex={0}
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.15 + i * SEQ, duration: 0.35 }}
-                        onClick={() => jump(p.id)}
-                        onKeyDown={(e) => e.key === "Enter" && jump(p.id)}
-                      >
-                        <span className="tag">{p.status}</span>
-                        <span className="ar">{p.area}</span>
-                        <q>{p.quote}</q>
-                        <small>{p.reason}</small>
-                      </motion.li>
-                    ))}
-                  </ol>
-                  <motion.div
-                    className="gone"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 0.3 + shown.length * SEQ }}
-                  >
-                    <h2>Nobody mentioned</h2>
-                    <p>
-                      {analysis.points
-                        .filter((p) => p.status === "Missing")
-                        .map((p) => p.area)
-                        .join(", ") || "Everything important was covered."}
+                <motion.div key="review" className="rv" {...fade}>
+                  <div className="rv-l">
+                    <h2 className="sh">Original message</h2>
+                    <p className="orig">
+                      <Marked text={source} a={analysis} active={active} />
                     </p>
-                  </motion.div>
+                  </div>
+                  <div className="rv-r">
+                    <ol className="notes">
+                      {shown.map((p, i) => (
+                        <motion.li
+                          key={p.id}
+                          className={p.status.toLowerCase()}
+                          tabIndex={0}
+                          initial={{ opacity: 0, y: 12 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: 0.15 + i * SEQ, duration: 0.35 }}
+                          onClick={() => jump(p.id)}
+                          onKeyDown={(e) => e.key === "Enter" && jump(p.id)}
+                        >
+                          <span className="tag">{p.status}</span>
+                          <span className="ar">{p.area}</span>
+                          <q>{p.quote}</q>
+                          <small>{p.reason}</small>
+                        </motion.li>
+                      ))}
+                    </ol>
+                    <motion.div
+                      className="gone"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: 0.3 + shown.length * SEQ }}
+                    >
+                      <h2>Nobody mentioned</h2>
+                      <p>
+                        {analysis.points
+                          .filter((p) => p.status === "Missing")
+                          .map((p) => p.area)
+                          .join(", ") || "Everything important was covered."}
+                      </p>
+                    </motion.div>
+                    <div className="pulled">
+                      <h2>Pulled from the message</h2>
+                      {extractFor(analysis).map((g) => (
+                        <div className="pl" key={g.label}>
+                          <span className="mono">{g.label}</span>
+                          {g.quotes.length ? (
+                            <ul>
+                              {g.quotes.map((x, k) => (
+                                <li key={k}>
+                                  <q>{x.q}</q>
+                                  <em className={x.status.toLowerCase()}>{x.status}</em>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="none">Not stated</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </motion.div>
               )}
               {tab === "brief" && (
                 <motion.div key="brief" className="doc" {...fade}>
                   <h2>Project brief</h2>
                   <p className="hint">
-                    Only what the client confirmed. Blank means we do not know yet, so nothing is guessed. Edit
+                    Only what the client confirmed. Anything else says To be confirmed, so nothing is guessed. Edit
                     anything.
                   </p>
                   <input
@@ -613,18 +807,31 @@ function Tool({ auto }: { auto: boolean }) {
                     >
                       <label htmlFor={"b" + i}>
                         {b.area}
-                        {!b.text.trim() && <span className="todo">not confirmed</span>}
+                        {!b.text.trim() && <span className="todo">To be confirmed</span>}
+                        <button
+                          className="x"
+                          aria-label={"Remove " + b.area}
+                          onClick={() => setBrief(brief.filter((_, j) => j !== i))}
+                        >
+                          Remove
+                        </button>
                       </label>
                       <textarea
                         id={"b" + i}
                         rows={2}
                         value={b.text}
-                        placeholder="Ask the client."
+                        placeholder="To be confirmed"
                         onChange={(e) => setBrief(brief.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
                       />
                     </motion.div>
                   ))}
                   <div className="row act">
+                    <button
+                      className="link"
+                      onClick={() => setBrief([...brief, { area: "New section " + (brief.length + 1), text: "" }])}
+                    >
+                      Add a section
+                    </button>
                     <button className="go" onClick={() => copy(briefText(), () => flash("b"))}>
                       {copied === "b" ? "Copied" : "Copy brief"}
                     </button>
@@ -637,25 +844,45 @@ function Tool({ auto }: { auto: boolean }) {
               {tab === "questions" && (
                 <motion.div key="questions" className="doc" {...fade}>
                   <h2>Send these back</h2>
-                  <p className="hint">Biggest gaps first.</p>
+                  <p className="hint">Biggest gaps first. Edit the wording, remove any, or add your own.</p>
                   <ol className="qs">
-                    {questions.map((q, i) => (
+                    {qs.map((q, i) => (
                       <motion.li
-                        key={i}
+                        key={q.id}
                         initial={{ opacity: 0, x: -10 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: i * 0.07 }}
                       >
                         <span className="qn">{i + 1}</span>
-                        <div>
-                          <b>{q.text}</b>
-                          <small>
-                            {q.priority} priority. {q.why}.
-                          </small>
+                        <div className="ed">
+                          <textarea
+                            aria-label={"Question " + (i + 1)}
+                            rows={2}
+                            value={q.text}
+                            onChange={(e) => setQs(qs.map((x) => (x.id === q.id ? { ...x, text: e.target.value } : x)))}
+                          />
+                          <small>{q.why ? q.priority + " priority. " + q.why + "." : ""}</small>
                         </div>
+                        <button
+                          className="x"
+                          aria-label="Remove question"
+                          onClick={() => setQs(qs.filter((x) => x.id !== q.id))}
+                        >
+                          Remove
+                        </button>
                       </motion.li>
                     ))}
                   </ol>
+                  <div className="row act">
+                    <button
+                      className="link"
+                      onClick={() =>
+                        setQs([...qs, { id: nid.current++, area: "Added", priority: "Medium", text: "", why: "" }])
+                      }
+                    >
+                      Add a question
+                    </button>
+                  </div>
                   <div className="row act">
                     <button className="go" onClick={() => copy(wa(), () => flash("q"))}>
                       {copied === "q" ? "Copied" : "Copy as WhatsApp message"}
@@ -668,6 +895,68 @@ function Tool({ auto }: { auto: boolean }) {
                     >
                       Open in WhatsApp
                     </a>
+                  </div>
+                </motion.div>
+              )}
+              {tab === "deliver" && (
+                <motion.div key="deliver" className="doc" {...fade}>
+                  <h2>Deliverables checklist</h2>
+                  <p className="hint">
+                    What the final work should include, taken from the client message. Edit any line, remove what does
+                    not apply, add your own, and tick items off as you hand them over.
+                  </p>
+                  <ul className="dl">
+                    {dl.map((d, i) => (
+                      <motion.li
+                        key={d.id}
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: i * 0.04 }}
+                      >
+                        <div className="dr">
+                          <input
+                            type="checkbox"
+                            aria-label={"Done: " + d.label}
+                            checked={!!done[d.id]}
+                            onChange={(e) => setDone({ ...done, [d.id]: e.target.checked })}
+                          />
+                          <input
+                            type="text"
+                            className={done[d.id] ? "dt on" : "dt"}
+                            aria-label={"Deliverable " + (i + 1)}
+                            value={d.label}
+                            placeholder="Describe the deliverable"
+                            onChange={(e) =>
+                              setDl(dl.map((x) => (x.id === d.id ? { ...x, label: e.target.value } : x)))
+                            }
+                          />
+                          <button
+                            className="x"
+                            aria-label="Remove deliverable"
+                            onClick={() => setDl(dl.filter((x) => x.id !== d.id))}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                        <small>
+                          {d.ok ? "Confirmed. " : "To be confirmed. "}
+                          {d.src}
+                        </small>
+                      </motion.li>
+                    ))}
+                  </ul>
+                  <div className="row act">
+                    <button
+                      className="link"
+                      onClick={() => setDl([...dl, { id: nid.current++, label: "", src: "Added by you", ok: true }])}
+                    >
+                      Add a deliverable
+                    </button>
+                  </div>
+                  <div className="row act">
+                    <button className="go" onClick={() => copy(delivText(), () => flash("d"))}>
+                      {copied === "d" ? "Copied" : "Copy checklist"}
+                    </button>
                   </div>
                 </motion.div>
               )}
@@ -687,22 +976,34 @@ function AiPanel({ text }: { text: string }) {
     setSt("idle");
     setRes(null);
   }, [text]);
+  const [why, setWhy] = useState("");
   const ask = async () => {
     setSt("busy");
-    try {
-      const r = await fetch("/api/analyse", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      if (!r.ok) throw new Error("bad");
-      const j = await r.json();
-      if (!Array.isArray(j.questions)) throw new Error("shape");
-      setRes(j);
-      setSt("done");
-    } catch {
-      setSt("err");
+    setWhy("");
+    let last = "";
+    for (let k = 0; k < 3; k++) {
+      try {
+        const r = await fetch("/api/analyse", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+        if (r.ok) {
+          const j = await r.json();
+          if (Array.isArray(j.questions)) {
+            setRes(j);
+            setSt("done");
+            return;
+          }
+          last = "unexpected reply";
+        } else last = "error " + r.status;
+      } catch (e) {
+        last = "no connection";
+      }
+      await new Promise((res) => setTimeout(res, 1800));
     }
+    setWhy(last);
+    setSt("err");
   };
   return (
     <section className="ai" aria-label="AI second opinion">
@@ -715,7 +1016,12 @@ function AiPanel({ text }: { text: string }) {
           {st === "busy" ? "Asking..." : "Ask the AI to sharpen the questions"}
         </button>
       )}
-      {st === "err" && <p className="hint">The AI could not answer right now. Everything above still works.</p>}
+      {st === "err" && (
+        <p className="hint">
+          The AI could not answer right now{why ? " (" + why + ")" : ""}. Everything above still works. Try once more in
+          a few seconds.
+        </p>
+      )}
       {st === "done" && res && (
         <div>
           {res.summary && <p className="lead">{String(res.summary)}</p>}
@@ -1184,6 +1490,38 @@ footer{opacity:.6;font-size:11px}
 .page{position:relative;isolation:isolate}.page>*:not(.scene){position:relative;z-index:1}
 .page>footer a{color:var(--ink)}
 .page>.top{position:relative}
+
+.dl{list-style:none;padding:0;margin:18px 0 0}
+.dl li{border-top:1px solid var(--line);padding:14px 0}
+
+.dl input[type=checkbox]{appearance:none;-webkit-appearance:none;width:22px;height:22px;flex:none;margin-top:3px;border:2px solid var(--ink);background:transparent;cursor:pointer;display:grid;place-content:center}
+.dl input[type=checkbox]:checked{background:#E8CC4F}
+.dl input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.dl .ck.on{text-decoration:line-through;color:#8E8D86}
+.dl small{display:block;margin:4px 0 0 36px;color:#6F6E68;font-size:13px}
+
+.x{background:none;border:0;border-bottom:1px solid currentColor;color:#6F6E68;font:inherit;font-size:13px;padding:0;margin-left:auto;cursor:pointer}
+.qs li{display:flex;gap:14px;align-items:flex-start}
+.qs .ed{flex:1}
+.qs .ed textarea,.dl .dt{width:100%;font:inherit;font-size:18px;color:var(--ink);background:transparent;border:0;border-bottom:1px dashed var(--line);padding:2px 0;resize:vertical;outline:none}
+.qs .ed textarea:focus,.dl .dt:focus{border-bottom:1px solid var(--ink)}
+.dl .dr{display:flex;gap:14px;align-items:flex-start}
+.dl .dt.on{text-decoration:line-through;color:#8E8D86}
+.bf label{display:flex;align-items:baseline;gap:10px}
+
+.rv{display:grid;grid-template-columns:1fr;gap:28px;width:min(1120px,94vw);margin-left:calc(50% - min(1120px,94vw) / 2)}
+.rv-l .orig{margin:0}
+@media(min-width:900px){.rv{grid-template-columns:1fr 1fr;gap:48px}.rv-l{position:sticky;top:20px;align-self:start}}
+.pulled{margin-top:36px;border-top:1px solid var(--ink);padding-top:18px}
+.pl{display:grid;grid-template-columns:150px 1fr;gap:12px;border-top:1px solid var(--line);padding:12px 0}
+.pl:first-of-type{border-top:0}
+.pl ul{list-style:none;margin:0;padding:0}
+.pl li{margin:0 0 8px}
+.pl q{font-style:italic}
+.pl em{font-style:normal;font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-left:10px;color:#6F6E68;font-family:var(--mono)}
+.pl em.confirmed{color:var(--moss)}.pl em.unclear{color:var(--amber)}
+.pl .none{margin:0;color:#8E8D86}
+@media(max-width:640px){.pl{grid-template-columns:1fr}}
 `;
 
 function Page() {
