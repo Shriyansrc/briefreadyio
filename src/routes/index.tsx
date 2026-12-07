@@ -1027,10 +1027,6 @@ function App() {
         </nav>
       </header>
       {view === "home" ? <Home go={go} /> : <Tool auto={auto} key={String(auto)} />}
-      <footer className="wrap mono">
-        The analysis runs in your browser and nothing is stored. Text is sent anywhere only if you press the AI button.
-        Letter roll adapted from <a href="https://skiper-ui.com">Skiper UI</a>.
-      </footer>
     </div>
   );
 }
