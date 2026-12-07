@@ -31,4 +31,4 @@ use the editor.
 
 - The "analyse" endpoint is a TanStack server route at POST /api/analyse (src/routes/api/analyse.ts), not a Supabase Edge Function: this stack does not use new Edge Functions.
 - AI calls use @lovable.dev/ai-gateway on the server only, with the workspace default text model.
-- The app's own UI calls the AI through the  server function (src/lib/analyse.functions.ts), not fetch('/api/analyse'): raw fetches to /api routes are rejected (401) inside the Lovable preview. /api/analyse stays for outside callers; both share src/lib/analyse.server.ts.
+- The app's own UI calls the AI through the sharpenQuestions server function (src/lib/analyse.functions.ts), not fetch('/api/analyse'): raw fetches to /api routes are rejected (401) inside the Lovable preview. /api/analyse stays for outside callers; both share src/lib/analyse.server.ts.
