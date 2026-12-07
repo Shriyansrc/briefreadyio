@@ -2,6 +2,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useServerFn } from "@tanstack/react-start";
+import { sharpenQuestions } from "@/lib/analyse.functions";
 
 type Status = "Confirmed" | "Unclear" | "Missing";
 interface Point {
@@ -1269,6 +1271,7 @@ function Tool({ auto }: { auto: boolean }) {
 function AiPanel({ text }: { text: string }) {
   const [st, setSt] = useState<"idle" | "busy" | "done" | "err">("idle");
   const [res, setRes] = useState<any>(null);
+  const sharpen = useServerFn(sharpenQuestions);
   useEffect(() => {
     setSt("idle");
     setRes(null);
@@ -1280,20 +1283,15 @@ function AiPanel({ text }: { text: string }) {
     let last = "";
     for (let k = 0; k < 3; k++) {
       try {
-        const r = await fetch("/api/analyse", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ text }),
-        });
-        if (r.ok) {
-          const j = await r.json();
-          if (Array.isArray(j.questions)) {
-            setRes(j);
-            setSt("done");
-            return;
-          }
-          last = "unexpected reply";
-        } else last = "error " + r.status;
+        const r = await sharpen({ data: { text } });
+        const j = r?.result;
+        if (j && Array.isArray(j.questions)) {
+          setRes(j);
+          setSt("done");
+          return;
+        }
+        last = r?.error ? "AI error" : "unexpected reply";
+        break;
       } catch (e) {
         last = "no connection";
       }
