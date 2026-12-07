@@ -422,7 +422,7 @@ const SAMPLES: { label: string; text: string }[] = [
   },
 ];
 
-type Tab = "review" | "brief" | "questions" | "deliver";
+type Tab = "review" | "brief" | "questions" | "deliver" | "final";
 const STAGGER = 0.03;
 function TextRoll({ children }: { children: string }) {
   const chars = children.split("");
@@ -514,6 +514,102 @@ function Marked({ text, a, active }: { text: string; a: Analysis; active?: strin
 }
 
 const SEQ = 0.28;
+
+interface FinSec {
+  area: string;
+  text: string;
+}
+const MONTHS = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
+const BUDGET_RE =
+  /budget|₹|\brs\.?\s?\d|\binr\b|\$\s?\d|\b\d[\d,.]*\s?(?:k|lakh|lakhs|lac|thousand)\b|price|cost|afford|pay\b|payment/i;
+const DATE_RE = new RegExp(
+  "deadline|\\bdate\\b|\\bweeks?\\b|\\bmonths?\\b|\\bdays?\\b|asap|urgent|launch|\\bby\\s+(?:\\d|next|end|the|mon|tue|wed|thu|fri|sat|sun|" +
+    MONTHS +
+    ")|\\b" +
+    MONTHS +
+    "\\b|\\b\\d{1,2}(?:st|nd|rd|th)\\b|\\b20\\d\\d\\b",
+  "i",
+);
+const FIN_AREAS: { area: string; re: RegExp }[] = [
+  {
+    area: "Project summary and goals",
+    re: /goal|aim|purpose|so that|objective|increase|grow|sell|launch|want|need|looking for|build|create|redesign|help (?:us|our)/i,
+  },
+  {
+    area: "Deliverables",
+    re: /\bpages?\b|logo|website|\bsite\b|\bapp\b|design|features?|login|sign.?up|payment|booking|shop|cart|blog|form|photos?|content|deliver|include|dashboard|admin|checkout|catalog|gallery|contact/i,
+  },
+  {
+    area: "Target audience",
+    re: /customers?|users?|audience|students?|clients?|\bage[ds]?\b|people|visitors|buyers|target|demographic|kolkata|city|parents|teenagers|professionals|small business/i,
+  },
+  { area: "Budget and exact timeline", re: new RegExp(BUDGET_RE.source + "|" + DATE_RE.source, "i") },
+  {
+    area: "Brand and competitor context",
+    re: /brand|colou?rs?|\bfonts?\b|logo|style|\blook\b|like\s+[A-Z]|similar|competitors?|reference|inspired|tone|vibe|feel|guidelines?|premium|minimal|zara|amazon/i,
+  },
+  {
+    area: "Constraints or rules",
+    re: /\bmust\b|should not|shouldn't|cannot|can't|\bonly\b|\bno\s|don't|do not|avoid|rules?|require[sd]?|constraints?|limit|will provide|we provide|platform|shopify|wordpress|domain|hosting|language|legal|\bgst\b|approval|sign.?off|login/i,
+  },
+];
+function sentencesOf(t: string, from: string) {
+  return t
+    .replace(/\r/g, "")
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((x) => x.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, "").trim())
+    .filter((x) => x.length > 3)
+    .map((x) => ({ s: x, from }));
+}
+function finalFor(req: string, replies: string[]): FinSec[] {
+  const all = [...sentencesOf(req, "request"), ...replies.flatMap((r) => sentencesOf(r, "client answer"))];
+  const vre = new RegExp(vagueRe.source, "i");
+  const fmt = (x: { s: string; from: string }) => {
+    const v = x.s.match(vre);
+    return (
+      "- " +
+      x.s +
+      (v && x.from === "request" ? ' (unclear: "' + v[0] + '")' : "") +
+      (x.from === "client answer" ? " [from the client answer]" : "")
+    );
+  };
+  return FIN_AREAS.map(({ area, re }, idx) => {
+    const seen = new Set<string>();
+    const hits: { s: string; from: string }[] = [];
+    const first = all.find((x) => x.from === "request");
+    const pool = idx === 0 && first ? [first, ...all] : all;
+    for (const x of pool)
+      if ((idx === 0 && x === first) || re.test(x.s)) {
+        if (!seen.has(x.s)) {
+          seen.add(x.s);
+          hits.push(x);
+        }
+      }
+    const lines = hits.map(fmt);
+    if (area === "Budget and exact timeline") {
+      if (!hits.some((x) => BUDGET_RE.test(x.s))) lines.unshift("- Budget: To be confirmed");
+      if (!hits.some((x) => DATE_RE.test(x.s) && /\d|asap|urgent/i.test(x.s)))
+        lines.push("- Exact timeline: To be confirmed");
+    }
+    return { area, text: lines.join("\n") };
+  });
+}
+const HKEY = "briefready.v1";
+function loadHist(): any[] {
+  try {
+    return JSON.parse(localStorage.getItem(HKEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+function saveHist(h: any[]) {
+  try {
+    localStorage.setItem(HKEY, JSON.stringify(h.slice(0, 12)));
+  } catch {
+    /* storage full or blocked */
+  }
+}
+
 function copy(t: string, done: () => void) {
   navigator.clipboard?.writeText(t).then(done, () => alert("Select the text and press Ctrl+C"));
 }
@@ -533,7 +629,65 @@ function Tool({ auto }: { auto: boolean }) {
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [qs, setQs] = useState<(Question & { id: number })[]>([]);
   const [dl, setDl] = useState<{ id: number; label: string; src: string; ok: boolean }[]>([]);
+  const [replies, setReplies] = useState<string[]>([]);
+  const [draft, setDraft] = useState("");
+  const [fin, setFin] = useState<FinSec[] | null>(null);
+  const [editFin, setEditFin] = useState(false);
+  const [sid, setSid] = useState(0);
+  const [hist, setHist] = useState<any[]>([]);
   const nid = useRef(1);
+  useEffect(() => {
+    setHist(loadHist());
+  }, []);
+  useEffect(() => {
+    if (!sid || !analysis) return;
+    const rec = { id: sid, ts: Date.now(), name, text: source, qs: qs.map((q) => q.text), replies, fin };
+    const h = [rec, ...loadHist().filter((x: any) => x.id !== sid)];
+    saveHist(h);
+    setHist(h.slice(0, 12));
+  }, [qs, replies, fin, name, sid]); // eslint-disable-line
+  function restore(h: any) {
+    const a = analyse(h.text);
+    setText(h.text);
+    setAnalysis(a);
+    setSource(h.text);
+    setBrief(briefFor(a));
+    setDone({});
+    setName(h.name || "");
+    setQs(
+      (h.qs || []).map((t: string) => ({ area: "Saved", priority: "Medium", text: t, why: "", id: nid.current++ })),
+    );
+    setDl(deliverablesFor(h.text, a).map((d) => ({ ...d, id: nid.current++ })));
+    setReplies(h.replies || []);
+    setFin(h.fin || null);
+    setSid(h.id);
+    setTab("review");
+    setRunId((r) => r + 1);
+  }
+  function forget(id: number) {
+    const h = loadHist().filter((x: any) => x.id !== id);
+    saveHist(h);
+    setHist(h);
+  }
+  function addReply() {
+    if (!draft.trim()) return;
+    const n = [...replies, draft.trim()];
+    setReplies(n);
+    setDraft("");
+    setFin(finalFor(source, n));
+    setEditFin(false);
+  }
+  const finText = () =>
+    `PROJECT BRIEF${name ? " - " + name : ""}\n${new Date().toLocaleDateString()}\n\n` +
+    (fin ?? []).map((b) => `${b.area.toUpperCase()}\n${b.text.trim() || "To be confirmed"}`).join("\n\n");
+  function downloadFin() {
+    const u = URL.createObjectURL(new Blob([finText()], { type: "text/plain" }));
+    const l = document.createElement("a");
+    l.href = u;
+    l.download = "final-brief.txt";
+    l.click();
+    URL.revokeObjectURL(u);
+  }
   const out = useRef<HTMLElement>(null);
   useEffect(() => {
     if (auto) {
@@ -569,6 +723,10 @@ function Tool({ auto }: { auto: boolean }) {
       setSource(t);
       setBrief(briefFor(a));
       setDone({});
+      setReplies([]);
+      setFin(null);
+      setEditFin(false);
+      setSid(Date.now());
       setQs(
         questionsFor(a)
           .slice(0, 8)
@@ -628,6 +786,21 @@ function Tool({ auto }: { auto: boolean }) {
           then drafts the brief and the questions to send back.
         </p>
 
+        {hist.length > 0 && (
+          <div className="past">
+            <span className="mono">Past requests, saved in this browser</span>
+            {hist.map((h) => (
+              <span className="pi" key={h.id}>
+                <button className="link" onClick={() => restore(h)}>
+                  {(h.name ? h.name + ": " : "") + (h.text || "").slice(0, 38)}...
+                </button>
+                <button className="x" aria-label="Forget this request" onClick={() => forget(h.id)}>
+                  Forget
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
         <section className="input" aria-label="Client message">
           <div className="row">
             <label htmlFor="msg">Client message</label>
@@ -705,6 +878,7 @@ function Tool({ auto }: { auto: boolean }) {
                   ["brief", "Brief"],
                   ["questions", "Questions " + qs.length],
                   ["deliver", "Deliverables " + dl.length],
+                  ["final", "Final brief"],
                 ] as [Tab, string][]
               ).map(([k, l]) => (
                 <button
@@ -958,6 +1132,129 @@ function Tool({ auto }: { auto: boolean }) {
                       {copied === "d" ? "Copied" : "Copy checklist"}
                     </button>
                   </div>
+                </motion.div>
+              )}
+
+              {tab === "final" && (
+                <motion.div key="final" className="doc" {...fade}>
+                  <h2>Answers and final brief</h2>
+                  <p className="hint">
+                    Send the questions, then paste each answer from the client here. The final brief is built from the
+                    original request plus every answer. Anything still unknown says To be confirmed.
+                  </p>
+                  <div className="thread">
+                    <div className="msg you">
+                      <span className="mono">You sent the client</span>
+                      <p>{wa()}</p>
+                    </div>
+                    {replies.map((r, i) => (
+                      <div className="msg client" key={i}>
+                        <span className="mono">Client reply {i + 1}</span>
+                        <textarea
+                          aria-label={"Client reply " + (i + 1)}
+                          rows={3}
+                          value={r}
+                          onChange={(e) => setReplies(replies.map((x, j) => (j === i ? e.target.value : x)))}
+                        />
+                        <button
+                          className="x"
+                          onClick={() => {
+                            const n = replies.filter((_, j) => j !== i);
+                            setReplies(n);
+                            setFin(finalFor(source, n));
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                    <div className="msg client">
+                      <span className="mono">Paste the client's answer</span>
+                      <textarea
+                        id="ans"
+                        aria-label="Paste the client's answer"
+                        rows={4}
+                        value={draft}
+                        placeholder="Paste what the client wrote back..."
+                        onChange={(e) => setDraft(e.target.value)}
+                      />
+                      <div className="row act">
+                        <button className="go" onClick={addReply} disabled={!draft.trim()}>
+                          Add answer and build brief
+                        </button>
+                        {!fin && (
+                          <button className="link" onClick={() => setFin(finalFor(source, replies))}>
+                            Build from the request only
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  {fin && (
+                    <article className="fdoc" id="fdoc">
+                      <p className="mono">Project brief</p>
+                      <h1>{name || "Untitled project"}</h1>
+                      {fin.map((b, i) => (
+                        <section className="fs" key={b.area + i}>
+                          <h3>{b.area}</h3>
+                          {editFin ? (
+                            <textarea
+                              aria-label={"Edit " + b.area}
+                              rows={Math.max(3, b.text.split("\n").length + 1)}
+                              value={b.text}
+                              placeholder="To be confirmed"
+                              onChange={(e) =>
+                                setFin(fin.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))
+                              }
+                            />
+                          ) : b.text.trim() ? (
+                            <ul>
+                              {b.text
+                                .split("\n")
+                                .filter((l) => l.trim())
+                                .map((l, k) => {
+                                  const t = l.replace(/^\s*-\s*/, "");
+                                  return (
+                                    <li key={k} className={/To be confirmed/.test(t) ? "tbc" : ""}>
+                                      {t}
+                                    </li>
+                                  );
+                                })}
+                            </ul>
+                          ) : (
+                            <p className="tbc">To be confirmed</p>
+                          )}
+                        </section>
+                      ))}
+                      <div className="row act noprint">
+                        <button className="go" onClick={downloadFin}>
+                          Download .txt
+                        </button>
+                        <button className="go" onClick={() => window.print()}>
+                          Save as PDF
+                        </button>
+                        <button className="link" onClick={() => copy(finText(), () => flash("f"))}>
+                          {copied === "f" ? "Copied" : "Copy"}
+                        </button>
+                        <button className="link" onClick={() => setEditFin(!editFin)}>
+                          {editFin ? "Done editing" : "Edit the brief"}
+                        </button>
+                        <button
+                          className="link"
+                          onClick={() => {
+                            if (
+                              confirm(
+                                "Rebuild from the request and answers? Your edits to this brief will be replaced.",
+                              )
+                            )
+                              setFin(finalFor(source, replies));
+                          }}
+                        >
+                          Rebuild
+                        </button>
+                      </div>
+                    </article>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>
@@ -1522,6 +1819,24 @@ footer{opacity:.6;font-size:11px}
 .pl em.confirmed{color:var(--moss)}.pl em.unclear{color:var(--amber)}
 .pl .none{margin:0;color:#8E8D86}
 @media(max-width:640px){.pl{grid-template-columns:1fr}}
+
+.past{margin:0 0 22px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.past .pi{display:inline-flex;gap:8px;align-items:baseline;font-size:16px;font-weight:600}
+.thread{display:flex;flex-direction:column;gap:14px;margin:18px 0 8px}
+.msg{padding:14px 16px;border-left:3px solid var(--ink);max-width:760px}
+.msg.you{background:#0000000a}
+.msg.client{border-left-color:#E8CC4F}
+.msg .mono{display:block;margin-bottom:6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#4a4a45}
+.msg p{margin:0;white-space:pre-wrap;font-size:17px;font-weight:600;line-height:1.45}
+.msg textarea{width:100%;font:inherit;font-size:18px;font-weight:600;line-height:1.45;color:var(--ink);background:transparent;border:0;border-bottom:1px dashed var(--line);resize:vertical;outline:none;padding:2px 0}
+.fdoc{margin-top:34px;padding:34px 38px;background:#F4F2EC;border:1px solid var(--ink);max-width:820px}
+.fdoc h1{font-size:clamp(30px,4vw,46px);margin:4px 0 22px}
+.fs{padding:16px 0;border-top:1px solid var(--line)}
+.fs h3{font-family:var(--head);font-weight:400;font-size:22px;margin:0 0 8px;letter-spacing:-.01em}
+.fs ul{margin:0;padding-left:20px}.fs li{margin:0 0 7px;font-size:18px;font-weight:600;line-height:1.45}
+.fs .tbc,.fs li.tbc{color:var(--terra)}
+.fs textarea{width:100%;font:inherit;font-size:18px;font-weight:600;line-height:1.45;color:var(--ink);background:transparent;border:1px dashed var(--line);padding:8px;outline:none}
+@media print{body *{visibility:hidden}#fdoc,#fdoc *{visibility:visible}#fdoc{position:absolute;left:0;top:0;width:100%;border:0;background:#fff;padding:0}.noprint{display:none!important}}
 
 .notes li,.notes li q,.notes li blockquote,.notes li p{font-size:19px;font-weight:600;line-height:1.4;color:var(--ink)}
 .notes li .tag,.notes li .tagline{font-weight:700}
