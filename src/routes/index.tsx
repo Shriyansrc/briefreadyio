@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
 import { sharpenQuestions } from "@/lib/analyse.functions";
-
 type Status = "Confirmed" | "Unclear" | "Missing";
 interface Point {
   id: string;
@@ -19,7 +18,6 @@ interface Analysis {
   points: Point[];
   vague: { word: string; start: number; end: number; ask: string }[];
 }
-
 const VAGUE: Record<string, string> = {
   modern: "Which sites or styles count as modern to you? Can you share 2 examples?",
   clean: "What does clean mean here: few colours, lots of space, minimal text?",
@@ -56,7 +54,6 @@ const VAGUE: Record<string, string> = {
   unique: "Unique compared to which competitors?",
   creative: "What kind of creative? Any references?",
 };
-
 interface Area {
   name: string;
   ask: string;
@@ -129,13 +126,11 @@ const AREAS: Area[] = [
     weak: /\b(goal|sales|traffic|growth|results?|leads)\b/i,
   },
 ];
-
 const VAGUE_KEYS = Object.keys(VAGUE).sort((a, b) => b.length - a.length);
 const vagueRe = new RegExp(
   "\\b(" + VAGUE_KEYS.map((k) => k.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&")).join("|") + ")\\b",
   "gi",
 );
-
 function analyse(text: string): Analysis {
   const vague: Analysis["vague"] = [];
   let m: RegExpExecArray | null;
@@ -222,7 +217,6 @@ function analyse(text: string): Analysis {
   }
   return { points, vague };
 }
-
 interface Question {
   area: string;
   priority: "High" | "Medium" | "Low";
@@ -254,14 +248,12 @@ function questionsFor(a: Analysis): Question[] {
   const o = { High: 0, Medium: 1, Low: 2 };
   return out.sort((x, y) => o[x.priority] - o[y.priority]);
 }
-
 function briefFor(a: Analysis): { area: string; text: string }[] {
   const by = new Map<string, string[]>();
   for (const p of a.points) if (p.status === "Confirmed") by.set(p.area, [...(by.get(p.area) ?? []), p.quote]);
   const rows = AREAS.map((ar) => ({ area: ar.name, text: (by.get(ar.name) ?? []).join(" ") }));
   return rows;
 }
-
 interface Deliv {
   label: string;
   src: string;
@@ -362,8 +354,7 @@ function deliverablesFor(text: string, a: Analysis): Deliv[] {
     out.push({ label: it, src: "Not stated in the message. A usual item to agree.", ok: false });
   return out;
 }
-
-const MON = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
+const MONX = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
 const EXTRACT: { key: string; label: string; re: RegExp }[] = [
   {
     key: "deliv",
@@ -390,9 +381,9 @@ const EXTRACT: { key: string; label: string; re: RegExp }[] = [
     label: "Dates",
     re: new RegExp(
       "\\b\\d{1,2}(?:st|nd|rd|th)?\\s+" +
-        MON +
+        MONX +
         "|\\b" +
-        MON +
+        MONX +
         "\\s+\\d{1,2}|\\b(?:by|before|on|until)\\s+(?:next\\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month)|\\bend of (?:the )?month|\\bin \\d+ (?:days?|weeks?)|\\b\\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?\\b",
       "i",
     ),
@@ -409,9 +400,7 @@ function extractFor(a: Analysis): { label: string; quotes: { q: string; status: 
     quotes: a.points.filter((p) => p.start >= 0 && e.re.test(p.quote)).map((p) => ({ q: p.quote, status: p.status })),
   }));
 }
-
 const EXAMPLE = `Hi, we want a modern website for our clothing brand. It should look clean and professional, like Zara but cheaper. We need a few pages and it should be easy to use for our customers. We want it quickly, ASAP if possible. Budget is around 25k. Our customers are college students in Kolkata. We will provide the photos.`;
-
 const SAMPLES: { label: string; text: string }[] = [
   { label: "Clothing brand site", text: EXAMPLE },
   {
@@ -423,7 +412,6 @@ const SAMPLES: { label: string; text: string }[] = [
     text: "We need an app where customers can book a table at our restaurant. It should be simple and fast. Payment through UPI. We want it live by 20 January. Our budget is Rs 60,000. Our customers are families in Pune.",
   },
 ];
-
 type Tab = "review" | "brief" | "questions" | "deliver" | "final";
 const STAGGER = 0.03;
 function TextRoll({ children }: { children: string }) {
@@ -458,7 +446,6 @@ function TextRoll({ children }: { children: string }) {
     </motion.span>
   );
 }
-
 function Count({ to }: { to: number }) {
   const [v, setV] = useState(0);
   useEffect(() => {
@@ -478,7 +465,6 @@ function Count({ to }: { to: number }) {
   }, [to]);
   return <>{v}</>;
 }
-
 function Marked({ text, a, active }: { text: string; a: Analysis; active?: string | null }) {
   const spans = a.points.filter((p) => p.start >= 0).sort((x, y) => x.start - y.start);
   const out: React.ReactElement[] = [];
@@ -514,9 +500,7 @@ function Marked({ text, a, active }: { text: string; a: Analysis; active?: strin
   if (i < text.length) out.push(<span key="end">{text.slice(i)}</span>);
   return <>{out}</>;
 }
-
 const SEQ = 0.28;
-
 interface FinSec {
   area: string;
   text: string;
@@ -532,29 +516,81 @@ const DATE_RE = new RegExp(
     "\\b|\\b\\d{1,2}(?:st|nd|rd|th)\\b|\\b20\\d\\d\\b",
   "i",
 );
+const MONEY_RE =
+  /budget|₹|\brs\.?\s?\d|\binr\b|\$\s?\d|\b\d[\d,.]*\s?(?:k|lakh|lakhs|lac|thousand|rupees)\b|\bprice|\bcost|afford|spend/i;
 const FIN_AREAS: { area: string; re: RegExp }[] = [
-  {
-    area: "Project summary and goals",
-    re: /goal|aim|purpose|so that|objective|increase|grow|sell|launch|want|need|looking for|build|create|redesign|help (?:us|our)/i,
-  },
+  { area: "Project summary and goals", re: /./ },
   {
     area: "Deliverables",
-    re: /\bpages?\b|logo|website|\bsite\b|\bapp\b|design|features?|login|sign.?up|payment|booking|shop|cart|blog|form|photos?|content|deliver|include|dashboard|admin|checkout|catalog|gallery|contact/i,
+    re: /\bpages?\b|\bscreens?\b|website|\bsite\b|\bapp\b|features?|login|sign.?up|payments?|booking|\bbook\b|\bshop\b|\bcart\b|\bblog\b|\bform\b|dashboard|admin|checkout|catalog|gallery|menu|reservations?/i,
   },
   {
     area: "Target audience",
-    re: /customers?|users?|audience|students?|clients?|\bage[ds]?\b|people|visitors|buyers|target|demographic|kolkata|city|parents|teenagers|professionals|small business/i,
+    re: /customers?|users?|members?|audience|students?|clients?|visitors|buyers|target|demographic|parents|professionals|workers|adults|diners|guests|patients|\bage[ds]?\b|people/i,
   },
-  { area: "Budget and exact timeline", re: new RegExp(BUDGET_RE.source + "|" + DATE_RE.source, "i") },
+  { area: "Budget and exact timeline", re: new RegExp(MONEY_RE.source + "|" + DATE_RE.source, "i") },
   {
     area: "Brand and competitor context",
-    re: /brand|colou?rs?|\bfonts?\b|logo|style|\blook\b|like\s+[A-Z]|similar|competitors?|reference|inspired|tone|vibe|feel|guidelines?|premium|minimal|zara|amazon/i,
+    re: /brand|colou?rs?|\bfonts?\b|logo|style|\blook\b|similar|competitors?|reference|inspired|tone|vibe|feel|photos?|images?|premium|minimal|bold|clean|slang|friendly|confident/i,
   },
-  {
-    area: "Constraints or rules",
-    re: /\bmust\b|should not|shouldn't|cannot|can't|\bonly\b|\bno\s|don't|do not|avoid|rules?|require[sd]?|constraints?|limit|will provide|we provide|platform|shopify|wordpress|domain|hosting|language|legal|\bgst\b|approval|sign.?off|login/i,
-  },
+  { area: "Constraints or rules", re: /\bmust\b|only|rules?|require|language|legal|\bgst\b/i },
 ];
+const DATE_PICK = new RegExp(
+  "\\b(\\d{1,2}(?:st|nd|rd|th)?\\s+" +
+    MONX +
+    "(?:,?\\s+\\d{4})?|" +
+    MONX +
+    "\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|(?:in|by|before|end of)\\s+" +
+    MONX +
+    "(?:\\s+\\d{4})?|" +
+    MONX +
+    "\\s+\\d{4}|in\\s+\\d+\\s+(?:days?|weeks?|months?))\\b",
+  "i",
+);
+const COLOR_RE =
+  /\b(?:(?:dark|light|deep|bright|pastel)\s+)?(?:black|white|green|blue|red|yellow|orange|purple|pink|grey|gray|brown|cream|beige|terracotta|gold|silver|navy|teal|maroon)\b/gi;
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const VERB_S: Record<string, string> = {
+  run: "runs",
+  want: "wants",
+  need: "needs",
+  have: "has",
+  are: "is",
+  do: "does",
+  like: "likes",
+  sell: "sells",
+  offer: "offers",
+  provide: "provides",
+  will: "will",
+  would: "would",
+  can: "can",
+  plan: "plans",
+  open: "opens",
+  launch: "launches",
+  make: "makes",
+  own: "owns",
+};
+function third(t: string) {
+  let r = t
+    .replace(/\bwe're\b/gi, "the client is")
+    .replace(/\bwe've\b/gi, "the client has")
+    .replace(/\bour\b/gi, "the client's")
+    .replace(/\bwe\b/gi, "the client")
+    .replace(/\bus\b/gi, "the client")
+    .replace(/\bthey\b/gi, "users")
+    .replace(/\bmy\b/gi, "the client's");
+  r = r.replace(
+    /\bthe client (?:(?:will|would|can) )?(run|want|need|have|are|do|like|sell|offer|provide|plan|open|launch|make|own)\b/gi,
+    (m, v) => m.replace(new RegExp(v + "$", "i"), VERB_S[v.toLowerCase()] || v),
+  );
+  r = r.replace(
+    /(the client (?:runs|has|is|wants|needs|owns|sells|offers)\b[^.]*?) and (want|need|have|plan|offer|sell|open|own)\b/i,
+    (m, a, v) => a + " and " + (VERB_S[v.toLowerCase()] || v),
+  );
+  return cap(r.trim().replace(/[.!?]+$/, "")) + ".";
+}
+const list = (a: string[]) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "");
+const uniq = (a: string[]) => a.filter((x, i) => a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
 function sentencesOf(t: string, from: string) {
   return t
     .replace(/\r/g, "")
@@ -563,38 +599,304 @@ function sentencesOf(t: string, from: string) {
     .filter((x) => x.length > 3)
     .map((x) => ({ s: x, from }));
 }
+function suggestTitle(text: string) {
+  const biz = text.match(
+    /\b(?:our|a|an|the|my)\s+((?:[A-Za-z-]+\s){0,2}?(?:brand|business|restaurant|gym|shop|store|studio|clinic|salon|school|startup|company|cafe|café|hotel|agency|bakery|academy|fitness|firm|boutique|institute|platform))\b/i,
+  );
+  const med = text.match(
+    /\b(online store|e-?commerce|landing page|web ?site|app|dashboard|portal|booking system|platform)\b/i,
+  );
+  if (!biz && !med) return "Untitled project";
+  const m = med
+    ? med[1]
+        .toLowerCase()
+        .replace(/^web site$/, "website")
+        .replace(/^e-?commerce$/, "online store")
+    : "website";
+  const b = biz ? biz[1].trim().replace(/^(?:small|new|little)\s+/i, "") : "";
+  return cap(b ? b + " " + m : m);
+}
 function finalFor(req: string, replies: string[]): FinSec[] {
-  const all = [...sentencesOf(req, "request"), ...replies.flatMap((r) => sentencesOf(r, "client answer"))];
-  const vre = new RegExp(vagueRe.source, "i");
-  const fmt = (x: { s: string; from: string }) => {
-    const v = x.s.match(vre);
-    return (
-      "- " +
-      x.s +
-      (v && x.from === "request" ? ' (unclear: "' + v[0] + '")' : "") +
-      (x.from === "client answer" ? " [from the client answer]" : "")
-    );
+  const F = {
+    goal: "",
+    flows: [] as string[],
+    ctx: [] as string[],
+    pages: [] as string[],
+    platform: "",
+    domain: false,
+    devices: [] as string[],
+    mobile: false,
+    aud: [] as string[],
+    budget: "",
+    deadline: "",
+    firm: false,
+    refs: [] as string[],
+    comps: [] as string[],
+    cheaper: false,
+    style: [] as string[],
+    colors: [] as string[],
+    assets: [] as string[],
+    approver: "",
+    contact: "",
+    other: FIN_AREAS.map(() => [] as string[]),
   };
-  return FIN_AREAS.map(({ area, re }, idx) => {
-    const seen = new Set<string>();
-    const hits: { s: string; from: string }[] = [];
-    const first = all.find((x) => x.from === "request");
-    const pool = idx === 0 && first ? [first, ...all] : all;
-    for (const x of pool)
-      if ((idx === 0 && x === first) || re.test(x.s)) {
-        if (!seen.has(x.s)) {
-          seen.add(x.s);
-          hits.push(x);
-        }
-      }
-    const lines = hits.map(fmt);
-    if (area === "Budget and exact timeline") {
-      if (!hits.some((x) => BUDGET_RE.test(x.s))) lines.unshift("- Budget: To be confirmed");
-      if (!hits.some((x) => DATE_RE.test(x.s) && /\d|asap|urgent/i.test(x.s)))
-        lines.push("- Exact timeline: To be confirmed");
+  const refTokens = (t: string) =>
+    uniq(
+      (t.match(/[A-Z][\w.]*(?:\s[A-Z][\w.]*)*/g) || [])
+        .map((x) => x.replace(/^(?:The|And|But|We|Our|It|They|I)\s+/, ""))
+        .filter((x) => x && !/^(?:The|And|But|We|Our|It|They|I|With|Like)$/.test(x)),
+    );
+  const styleFrom = (label: string, y: string) => {
+    let r = y
+      .replace(/,?\s*(?:and\s+)?(?:our|the client's)\s+logo colou?r is [^,.]*/i, "")
+      .replace(/^like\s+[^,]*,?\s*/i, "")
+      .replace(/^with\s+/i, "")
+      .trim();
+    r = r.replace(/\bour\b/gi, "the client's").replace(/[.!?]+$/, "");
+    if (r.length > 2) F.style.push((label ? cap(label) + ": " : "Style: ") + r);
+  };
+  const colors = (t: string) => {
+    const m = t.match(COLOR_RE) || [];
+    m.forEach((c) => F.colors.push(c.toLowerCase()));
+    return m.length > 0;
+  };
+  const queue: { s: string; from: string }[] = [];
+  [
+    ["request", [req]],
+    ["client answer", replies],
+  ].forEach(([from, texts]) =>
+    (texts as string[]).forEach((tx) =>
+      sentencesOf(tx, from as string).forEach((x) => {
+        const parts = x.s.split(/,\s*(?=(?:like|similar to|inspired by)\b)/i);
+        parts.forEach((p) => queue.push({ s: p.trim(), from: x.from }));
+      }),
+    ),
+  );
+  const vre = new RegExp(vagueRe.source, "i");
+  const answerText = replies.join(" ").toLowerCase();
+  let first = true;
+  const leftovers: { s: string; from: string }[] = [];
+  for (const q of queue) {
+    let s = q.s.replace(/^(?:hi|hello|hey)\b[,!]?\s*/i, "").replace(/^(?:ok(?:ay)?|sure|also)[,]?\s+/i, "");
+    if (!s) continue;
+    let claimed = false;
+    let m: RegExpMatchArray | null;
+    const isReq = q.from === "request";
+    if (first && isReq) {
+      first = false;
+      const g = s.match(/^(?:we|i)\s+(?:want|need|would like|'d like|are looking for)\s+(?:to\s+)?(.*)$/i);
+      F.goal = g ? "Deliver " + third(g[1]) : third(s);
+      if (g) F.goal = F.goal.replace(/^Deliver (\w)/, (_, c) => "Deliver " + c.toLowerCase());
+      // budget, date and other facts may also sit in the same sentence; keep going
+      claimed = true;
     }
-    return { area, text: lines.join("\n") };
-  });
+    // pages / screens
+    if (
+      (m = s.match(/(?:\b(?:about|around|approximately|roughly)\s+)?(\d+)?\s*\b(pages|screens)\b[^.:]*:\s*([^.]+)/i)) ||
+      (m = s.match(/^(pages|screens):\s*(.+)$/i))
+    ) {
+      const n = m.length === 4 ? m[1] : "";
+      const kind = (m.length === 4 ? m[2] : m[1]).toLowerCase();
+      const items = (m.length === 4 ? m[3] : m[2])
+        .split(/,\s*(?:and\s+)?|\s+and\s+/)
+        .map((x) => cap(x.trim()))
+        .filter(Boolean);
+      F.pages = [(n ? n + " " + kind + ": " : cap(kind) + ": ") + items.join(", ")];
+      claimed = true;
+    } else if ((m = s.match(/\b(\d+)\s+(pages|screens)\b/i))) {
+      F.pages = [m[1] + " " + m[2].toLowerCase()];
+      claimed = true;
+    }
+    // platform and domain
+    if ((m = s.match(/\b(shopify|wordpress|wix|squarespace|webflow|woocommerce)\b/i))) {
+      F.platform = cap(m[1].toLowerCase());
+      claimed = true;
+    }
+    if (/\bdomain\b/i.test(s) && /\b(?:have|own|already|existing)\b/i.test(s)) {
+      F.domain = true;
+      claimed = true;
+    }
+    // devices
+    const dv = s.match(/\b(iphone|android|ios|mobile|phones?|desktop|tablet)\b/gi);
+    if (dv) {
+      dv.forEach((d) => {
+        const l = d.toLowerCase();
+        if (l === "iphone") F.devices.push("iPhone");
+        else if (l === "android") F.devices.push("Android");
+        else if (l === "ios") F.devices.push("iOS");
+        else if (l === "desktop") F.devices.push("desktop");
+        else if (l === "tablet") F.devices.push("tablet");
+        else F.mobile = true;
+      });
+      if (/iphone|android|ios|mobile|phone/i.test(s)) F.mobile = true;
+      claimed = true;
+    }
+    // budget
+    if (MONEY_RE.test(s)) {
+      if (
+        /\b(?:no|not)\s+(?:fixed\s+)?budget|budget\s+(?:is\s+)?(?:not|flexible|undecided)|not decided|not sure/i.test(s)
+      ) {
+        if (!F.firm) F.budget = "not fixed yet";
+        claimed = true;
+      } else if (
+        (m = s.match(
+          /(around|about|approximately|up to|under|max(?:imum)?(?: of)?|fixed at|at most)?\s*((?:₹|rs\.?\s?|inr\s?|\$)?\s?\d[\d,.]*\s?(?:k|lakhs?|lacs?|thousand|rupees|inr|usd|dollars)?)/i,
+        )) &&
+        /\d/.test(m[2])
+      ) {
+        const qual = (m[1] || "").trim().toLowerCase().replace("fixed at", "fixed at");
+        F.budget = ((qual ? qual + " " : "") + m[2].trim()).replace(/\s+/g, " ");
+        F.firm = true;
+        claimed = true;
+      }
+    }
+    // deadline
+    if ((m = s.match(DATE_PICK)) && !/^\s*\d+\s*(?:k)\b/i.test(m[1])) {
+      F.deadline = m[1]
+        .replace(/^(?:in|by|before)\s+(?=\d{1,2}\s|[a-z]+\s+\d)/i, "")
+        .replace(/^(by|before|end of)\s+/i, "$1 ")
+        .replace(/^in\s+(?=[a-z]{3,}\b)/i, "");
+      F.deadline = cap(F.deadline.trim());
+      claimed = true;
+    } else if (/\basap\b|as soon as possible|urgent|quickly/i.test(s) && !F.deadline) {
+      F.deadline = "As soon as possible";
+      claimed = true;
+    }
+    if ((m = s.match(/\bbecause\s+(.+?)[.!?]*$/i))) F.ctx.push("Context: " + third(m[1]).replace(/\.$/, "") + ".");
+    // approval, contact
+    if (/approv|sign(?:s|ed)?[ -]?off|final say|\bdecides?\b/i.test(s)) {
+      const nm =
+        s.match(/(?:I'm|I am|this is|it's)\s+([A-Z][a-z]+)/) ||
+        s.match(/,\s*([A-Z][a-z]+),/) ||
+        s.match(/\b(?:is|by)\s+([A-Z][a-z]+)\b/);
+      const role = s.match(/\b(founder|owner|manager|director|ceo|head|partner|chef)\b/i);
+      F.approver = (nm ? nm[1] : "The client") + (role ? " (" + role[1].toLowerCase() + ")" : "");
+      claimed = true;
+    }
+    if (/\breach (?:me|us)|contact (?:me|us)|message (?:me|us)|call (?:me|us)|email (?:me|us)/i.test(s)) {
+      const c = s.match(/\b(whatsapp|email|phone|telegram|call|instagram)\b/i);
+      F.contact = c ? "via " + (c[1].toLowerCase() === "whatsapp" ? "WhatsApp" : c[1].toLowerCase()) : "";
+      if (F.contact) claimed = true;
+    }
+    // assets
+    if (
+      (m = s.match(
+        /\b(?:we|i)(?:\s+will|'ll|\s+can|\s+shall)?\s+(?:provide|supply|send|share)\s+(?:you\s+)?(?:the\s+|our\s+|all\s+)?(.+?)[.!?]*$/i,
+      ))
+    ) {
+      F.assets.push(m[1].replace(/\bour\b/gi, "the client's"));
+      claimed = true;
+    }
+    // references, competitors
+    if (
+      (m = s.match(/\bcompetitors?\s+(?:are|is|include)\s+(.+?)[.!?]*$/i)) ||
+      (m = s.match(/\bcompet(?:e|es|ing)\s+with\s+(.+?)[.!?]*$/i))
+    ) {
+      F.comps.push(...refTokens(m[1]));
+      claimed = true;
+    } else if ((m = s.match(/\b(?:like|similar to|inspired by|in the style of)\s+(.+)$/i)) && !/\bmeans\b/i.test(s)) {
+      const tail = m[1];
+      const [head, ...rest] = tail.split(/,\s*/);
+      const toks = refTokens(head);
+      if (toks.length) {
+        F.refs.push(...toks);
+        if (/\b(?:cheaper|lower price|more affordable)\b/i.test(head)) F.cheaper = true;
+        if (rest.length) styleFrom("Style", rest.join(", "));
+        claimed = true;
+      }
+    }
+    // "X means Y"
+    if ((m = s.match(/^([A-Za-z][\w -]{1,24}?)(?:\s+for us)?\s+means\s+(.+)$/i))) {
+      const y = m[2];
+      const toks = /\b(?:like|similar to)\s/i.test(y)
+        ? refTokens(y.replace(/^.*?\b(?:like|similar to)\s+/i, "").split(/,/)[0])
+        : [];
+      F.refs.push(...toks);
+      colors(y);
+      if (!/\b(?:pages|screens)\b/i.test(y)) styleFrom(m[1], y);
+      claimed = true;
+    }
+    // user flows
+    if (/\b(?:should|must|can|could|need to) be able to\b/i.test(s) || /\bso that\b/i.test(s)) {
+      F.flows.push(third(s.replace(/^people\b/i, "users")));
+      claimed = true;
+    }
+    // audience
+    if (
+      (m = s.match(
+        /\b(customers|users|members|guests|visitors|clients|patients|buyers|diners|students|audience)\s+(?:are|is)\s+(.+?)[.!?]*$/i,
+      ))
+    ) {
+      F.aud.push(cap(m[1].toLowerCase()) + ": " + m[2].replace(/\bour\b/gi, "the client's"));
+      claimed = true;
+    }
+    // palette (only from sentences already about colour)
+    if (!claimed || /colou?r|palette/i.test(s)) {
+      if (/colou?r|palette|logo|black|white/i.test(s) && colors(s)) claimed = true;
+    }
+    if (!claimed) leftovers.push({ s, from: q.from });
+  }
+  // unclaimed leftovers go to one slot each, thirded; vague client lines are replaced by answers
+  const order = [
+    "Constraints or rules",
+    "Budget and exact timeline",
+    "Brand and competitor context",
+    "Target audience",
+    "Deliverables",
+  ].map((n) => FIN_AREAS.findIndex((x) => x.area === n));
+  const seen = new Set<string>();
+  for (const x of leftovers) {
+    const v = x.s.match(vre);
+    if (v && x.from === "request" && answerText.includes(v[0].toLowerCase())) continue;
+    if (
+      v &&
+      x.from === "request" &&
+      replies.length &&
+      /^(?:it|we|they)\b.*\b(?:want|should|need|be)\b/i.test(x.s) &&
+      !/\d/.test(x.s) &&
+      answerText.length > 0
+    )
+      continue;
+    const to = order.find((i) => FIN_AREAS[i].re.test(x.s)) ?? 0;
+    const t = third(x.s);
+    const key = t.toLowerCase().replace(/[^a-z0-9]+/g, " ");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    F.other[to].push(t);
+  }
+  const A = (n: string) => FIN_AREAS.findIndex((x) => x.area === n);
+  const mobile = F.mobile || F.devices.length > 0;
+  const devs = uniq(F.devices);
+  const palette = uniq(F.colors);
+  const L: string[][] = FIN_AREAS.map(() => []);
+  if (F.goal) L[0].push(F.goal);
+  L[0].push(...F.flows, ...F.ctx, ...F.other[0]);
+  const dl: string[] = [...F.pages];
+  if (mobile) dl.push("Mobile-first layout" + (devs.length ? ", checked on " + list(devs) : ""));
+  if (F.platform) dl.push(F.platform + (F.domain ? " setup on the client's existing domain" : " build"));
+  L[1].push(...dl, ...F.other[1]);
+  L[2].push(...F.aud);
+  if (mobile) L[2].push("Device: " + (devs.length ? "mobile, including " + list(devs) : "mobile phones"));
+  L[2].push(...F.other[2]);
+  L[3].push("Budget: " + (F.budget || "not given"));
+  L[3].push("Deadline: " + (F.deadline || "not given"));
+  const refsOnly = uniq(F.refs).filter((r) => !F.comps.some((c) => c.toLowerCase() === r.toLowerCase()));
+  if (refsOnly.length) L[4].push("Design references: " + list(refsOnly));
+  if (F.cheaper) L[4].push("Positioning: priced below the references");
+  if (uniq(F.comps).length) L[4].push("Competitors: " + list(uniq(F.comps)));
+  L[4].push(...F.style);
+  const styleTxt = F.style.join(" ").toLowerCase();
+  if (palette.length && !palette.every((c) => styleTxt.includes(c))) L[4].push("Palette: " + list(palette));
+  L[4].push(...F.other[4], ...F.other[3]);
+  F.assets.forEach((a) => L[5].push("Client provides " + a + "."));
+  if (F.approver) L[5].push("Final approval: " + F.approver + ".");
+  if (F.contact) L[5].push("Contact: " + F.contact + ".");
+  if (F.domain && !F.platform) L[5].push("The client already owns a domain.");
+  L[5].push(...F.other[5]);
+  return FIN_AREAS.map(({ area }, i) => ({
+    area,
+    text: (L[i].length ? L[i] : ["Not given."]).map((l) => "- " + l).join("\n"),
+  }));
 }
 const HKEY = "briefready.v1";
 function loadHist(): any[] {
@@ -611,11 +913,9 @@ function saveHist(h: any[]) {
     /* storage full or blocked */
   }
 }
-
 function copy(t: string, done: () => void) {
   navigator.clipboard?.writeText(t).then(done, () => alert("Select the text and press Ctrl+C"));
 }
-
 function Tool({ auto }: { auto: boolean }) {
   const [text, setText] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -625,6 +925,7 @@ function Tool({ auto }: { auto: boolean }) {
   const [active, setActive] = useState<string | null>(null);
   const [brief, setBrief] = useState<{ area: string; text: string }[]>([]);
   const [name, setName] = useState("");
+  const [ftitle, setFtitle] = useState<string | null>(null);
   const [copied, setCopied] = useState("");
   const [hint, setHint] = useState("");
   const [runId, setRunId] = useState(0);
@@ -643,11 +944,11 @@ function Tool({ auto }: { auto: boolean }) {
   }, []);
   useEffect(() => {
     if (!sid || !analysis) return;
-    const rec = { id: sid, ts: Date.now(), name, text: source, qs: qs.map((q) => q.text), replies, fin };
+    const rec = { id: sid, ts: Date.now(), name, text: source, qs: qs.map((q) => q.text), replies, fin, ftitle };
     const h = [rec, ...loadHist().filter((x: any) => x.id !== sid)];
     saveHist(h);
     setHist(h.slice(0, 12));
-  }, [qs, replies, fin, name, sid]); // eslint-disable-line
+  }, [qs, replies, fin, name, sid, ftitle]); // eslint-disable-line
   function restore(h: any) {
     const a = analyse(h.text);
     setText(h.text);
@@ -662,6 +963,7 @@ function Tool({ auto }: { auto: boolean }) {
     setDl(deliverablesFor(h.text, a).map((d) => ({ ...d, id: nid.current++ })));
     setReplies(h.replies || []);
     setFin(h.fin || null);
+    setFtitle(h.ftitle ?? null);
     setSid(h.id);
     setTab("review");
     setRunId((r) => r + 1);
@@ -679,8 +981,9 @@ function Tool({ auto }: { auto: boolean }) {
     setFin(finalFor(source, n));
     setEditFin(false);
   }
+  const finTitle = (ftitle ?? "").trim() || name.trim() || suggestTitle(source);
   const finText = () =>
-    `PROJECT BRIEF${name ? " - " + name : ""}\n${new Date().toLocaleDateString()}\n\n` +
+    `PROJECT BRIEF - ${finTitle}\n${new Date().toLocaleDateString()}\n\n` +
     (fin ?? []).map((b) => `${b.area.toUpperCase()}\n${b.text.trim() || "To be confirmed"}`).join("\n\n");
   function downloadFin() {
     const u = URL.createObjectURL(new Blob([finText()], { type: "text/plain" }));
@@ -697,7 +1000,6 @@ function Tool({ auto }: { auto: boolean }) {
       run(EXAMPLE);
     } // eslint-disable-line
   }, []);
-
   const counts = useMemo(() => {
     const c = { Confirmed: 0, Unclear: 0, Missing: 0 };
     analysis?.points.forEach((p) => c[p.status]++);
@@ -710,7 +1012,6 @@ function Tool({ auto }: { auto: boolean }) {
       .map((d) => `[${done[d.id] ? "x" : " "}] ${d.label}${d.ok ? "" : " (To be confirmed)"}`)
       .join("\n") +
     "\n\nAgree this list with the client before starting.";
-
   function run(t = text) {
     if (t.trim().length < 15) {
       setHint("Paste a longer message first.");
@@ -727,6 +1028,7 @@ function Tool({ auto }: { auto: boolean }) {
       setDone({});
       setReplies([]);
       setFin(null);
+      setFtitle(null);
       setEditFin(false);
       setSid(Date.now());
       setQs(
@@ -777,7 +1079,6 @@ function Tool({ auto }: { auto: boolean }) {
     exit: { opacity: 0, y: -6 },
     transition: { duration: 0.25 },
   };
-
   return (
     <>
       <main className="wrap">
@@ -787,7 +1088,6 @@ function Tool({ auto }: { auto: boolean }) {
           Paste the message. BriefReady separates what is settled from what is vague and from what nobody mentioned,
           then drafts the brief and the questions to send back.
         </p>
-
         {hist.length > 0 && (
           <div className="past">
             <span className="mono">Past requests, saved in this browser</span>
@@ -850,7 +1150,6 @@ function Tool({ auto }: { auto: boolean }) {
           </div>
           {busy && <div className="scan" aria-hidden="true" />}
         </section>
-
         {analysis && !busy && (
           <section className="results" ref={out} key={runId}>
             <div className="nums" role="status">
@@ -1136,7 +1435,6 @@ function Tool({ auto }: { auto: boolean }) {
                   </div>
                 </motion.div>
               )}
-
               {tab === "final" && (
                 <motion.div key="final" className="doc" {...fade}>
                   <h2>Answers and final brief</h2>
@@ -1195,7 +1493,13 @@ function Tool({ auto }: { auto: boolean }) {
                   {fin && (
                     <article className="fdoc" id="fdoc">
                       <p className="mono">Project brief</p>
-                      <h1>{name || "Untitled project"}</h1>
+                      <input
+                        className="ftitle"
+                        aria-label="Brief title, click to edit"
+                        value={ftitle ?? (name.trim() || suggestTitle(source))}
+                        onChange={(e) => setFtitle(e.target.value)}
+                        placeholder="Brief title"
+                      />
                       {fin.map((b, i) => (
                         <section className="fs" key={b.area + i}>
                           <h3>{b.area}</h3>
@@ -1267,7 +1571,6 @@ function Tool({ auto }: { auto: boolean }) {
     </>
   );
 }
-
 function AiPanel({ text }: { text: string }) {
   const [st, setSt] = useState<"idle" | "busy" | "done" | "err">("idle");
   const [res, setRes] = useState<any>(null);
@@ -1333,7 +1636,6 @@ function AiPanel({ text }: { text: string }) {
     </section>
   );
 }
-
 const STEPS = [
   ["Paste", "Copy the client message from WhatsApp, email or a form. Nothing else to fill in."],
   [
@@ -1347,7 +1649,6 @@ const STEPS = [
 ];
 const HOME_MSG =
   "We want a modern website for our clothing brand. We need it ASAP. Budget is around 25k. Our customers are college students in Kolkata.";
-
 const CUBES = [
   { x: 58, y: 6, s: 64, sp: 0.35, c: "cy", d: 26, b: 0 },
   { x: 76, y: 14, s: 170, sp: 0.12, c: "cw", d: 40, b: 0 },
@@ -1367,7 +1668,6 @@ const FACES = [
   "rotateX(90deg) translateZ(calc(var(--s) / 2))",
   "rotateX(-90deg) translateZ(calc(var(--s) / 2))",
 ];
-
 function Scene() {
   const refs = useRef<(HTMLDivElement | null)[]>([]);
   useEffect(() => {
@@ -1424,7 +1724,6 @@ function Scene() {
     </div>
   );
 }
-
 function Circled({ children }: { children: React.ReactNode }) {
   return (
     <span className="circ">
@@ -1445,7 +1744,6 @@ function Circled({ children }: { children: React.ReactNode }) {
     </span>
   );
 }
-
 function HomeMessage({ a }: { a: Analysis }) {
   const out: React.ReactNode[] = [];
   let at = 0;
@@ -1458,7 +1756,6 @@ function HomeMessage({ a }: { a: Analysis }) {
   out.push(HOME_MSG.slice(at));
   return <>{out}</>;
 }
-
 function Home({ go }: { go: (auto: boolean) => void }) {
   const a = useMemo(() => analyse(HOME_MSG), []);
   const qs = useMemo(() => questionsFor(a), [a]);
@@ -1506,7 +1803,6 @@ function Home({ go }: { go: (auto: boolean) => void }) {
         </div>
         <p className="mono scrollhint">Scroll</p>
       </section>
-
       <section className="hwrap block" id="how">
         <p className="mono eyebrow">How it works</p>
         <ol className="steps">
@@ -1527,7 +1823,6 @@ function Home({ go }: { go: (auto: boolean) => void }) {
           ))}
         </ol>
       </section>
-
       <section className="hwrap block ex" id="example">
         <div className="ex-l">
           <p className="mono eyebrow">A real example</p>
@@ -1561,7 +1856,6 @@ function Home({ go }: { go: (auto: boolean) => void }) {
           ))}
         </div>
       </section>
-
       <section className="hwrap block end">
         <h2 className="end-h">Stop guessing what "modern" means.</h2>
         <p className="hero-p">
@@ -1576,10 +1870,40 @@ function Home({ go }: { go: (auto: boolean) => void }) {
     </main>
   );
 }
-
 const FAV =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAACXBIWXMAAAAAAAAAAQCEeRdzAAADZElEQVR4nO1WS0/UUBjt7WvaGQbKwGiCPARNcAcu1BgXPpbqFuMfwIUbJSSoiIk7AxJNxGiQjYnGhQaV+FoaFBeIEB5BQzBmJLrwmWFgOtPePjydCoGZDhQSEhfeVXvb75zvdb57SU3NVmYjF7+h6P8J/m0ClmUJIbZtr2xvZ9Z6CFRVNQyTkBXhCREFUZIClmXlo/EmgMHO+jqlWDENk8lDgl2d0pmZmVhsJhQKchznyeFBgOSkUunzrWf37jtAtTlYupRL7ZE9/IbNRCLR+/Bxe0enaZqeHN4RwOl0Om0ZyJMKIOwEZZnjedce6Lquu58kSWo8cTIQEFvOtIbDYb8EDgrLunV2CYaGR5LJJJd5Nkyzprq6vHwLaOC4Ov/76JHDXddvfP/+QxCELA5fbQqalpZz4xMTwWAQ5jrVKysqXjzrUxTFMAwkyg0FD7m2fnWgKEWlpaWyLONZ07TKyopAIABnAVqoRMfH3n358lUUxTWkaNF5JtPsXdeuUkqJ80oAGo1GZVnCDnwfGx1qu3BR12kwKOcGsQrBYodWVVUyLNrJdZBQTUMX8DyPwty5e29wcCgcLlhPihYDnpqa1nSNJU6RTcssKiwsKytDkZG0zs4re3bvampukTJJWxsBs9CXp5qaJyffo8hwE69onp7um4cO7k/MzSXiPxuONdx/0Dsw8KagIDsOv0VOp9JJVWUyigMBdZa+ROT29m01L1/2kxzZ+y3y5Y5LyQXRwf1IpHhHbe38/DzUCyrIf3Y2AdnkAuQlsACDSYRZxDlZqq+vA/qikvEtlUq5/iqR0o/TU/2vXodCIb9dBCDonhMKiiM8Q7jM1jJLjA1RgiZsk9LhobeYE/F43K3Q6gRAx2zpvtXz5OkzJDo3rZl//k6kWOzz8MgI9IyBapr+2tTRp8096nsOMwd9heOEMJACHOd4Ka2ZAu+vBsCMRriyTZF8J0G2N+grRxxcPGHkngjLCABomkwoyN5ur95cIlBq+6Bw0iUI5Nsvevz0p6Rq4fhYSpMdgc3YwCwu5EsUXqeWZwFygxAFVqeOoe0kdJkJv/xXHGckrVuNbTGRJ5bN+AjAgYQAdMOGIcyzspQdAXG0yox+UFe7TmQvhCoHPJTmrYOQzK4NPrO8hmneW8U68L3Xht/s/gDWjr2ArhxgNQAAAABJRU5ErkJggg==";
-
+function Footer({ go, jump }: { go: (a: boolean) => void; jump: (id: string) => void }) {
+  return (
+    <footer className="ft">
+      <div className="ft-in">
+        <motion.h2
+          className="ft-big"
+          initial={{ y: 70, opacity: 0 }}
+          whileInView={{ y: 0, opacity: 1 }}
+          viewport={{ once: true, amount: 0.4 }}
+          transition={{ duration: 0.8, ease: [0.2, 0.7, 0.2, 1] }}
+        >
+          <span className="ft-strike">Vague</span> in. <span className="ft-hl">Clear</span> out.
+        </motion.h2>
+        <div className="ft-row">
+          <motion.button className="ft-cta" whileHover={{ y: -4 }} whileTap={{ y: 0 }} onClick={() => go(false)}>
+            Start with a client message
+          </motion.button>
+          <nav className="ft-nav mono" aria-label="Footer">
+            <button onClick={() => jump("how")}>How it works</button>
+            <button onClick={() => jump("example")}>Example</button>
+            <button onClick={() => go(false)}>Start</button>
+            <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>Back to top</button>
+          </nav>
+        </div>
+        <div className="ft-bar mono">
+          <span>BriefReady</span>
+          <span>Paste. Read. Send.</span>
+        </div>
+      </div>
+    </footer>
+  );
+}
 function App() {
   const [view, setView] = useState<"home" | "tool">("home");
   const [auto, setAuto] = useState(false);
@@ -1628,14 +1952,13 @@ function App() {
         </nav>
       </header>
       {view === "home" ? <Home go={go} /> : <Tool auto={auto} key={String(auto)} />}
+      <Footer go={go} jump={jump} />
     </div>
   );
 }
-
 const CSS = `
 .ai{margin-top:56px;padding-top:26px;border-top:1px solid var(--line)}
 .ai .why{display:block;font-weight:400;opacity:.7;font-size:15px}
-
 :root{--ink:#222220;--paper:#F5F3ED;--panel:#FBFAF6;--line:#D9D5C8;--green:#C9E85A;--gtint:#E3EFB4;--atint:#F2DFA6;--amber:#8A5E00;--moss:#4F6A10;--terra:#A8503A;--head:'Archivo Black',sans-serif;--body:'Instrument Sans',sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55}
@@ -1668,7 +1991,7 @@ textarea:focus,input:focus,button:focus-visible,a:focus-visible,li:focus-visible
 .tabs button:hover{opacity:.85}.tabs button.on{opacity:1;border-color:var(--ink)}
 .orig{font-size:clamp(19px,2.6vw,23px);line-height:1.85;margin:0 0 30px}
 mark{background-color:transparent;color:var(--ink);border-radius:0;padding:.05em 0;background-repeat:no-repeat;background-size:0 100%;background-position:left;
- -webkit-box-decoration-break:clone;box-decoration-break:clone;animation:sweep .55s ease-out forwards;animation-delay:calc(var(--i) * .28s + .1s)}
+-webkit-box-decoration-break:clone;box-decoration-break:clone;animation:sweep .55s ease-out forwards;animation-delay:calc(var(--i) * .28s + .1s)}
 mark.confirmed{background-image:linear-gradient(var(--gtint),var(--gtint))}
 mark.unclear{background-image:linear-gradient(var(--atint),var(--atint))}
 @keyframes sweep{to{background-size:100% 100%}}
@@ -1700,7 +2023,6 @@ footer{padding:60px 22px 28px;font-size:13px;opacity:.6}
 .roll{position:relative;display:inline-block;overflow:hidden;line-height:1.2;vertical-align:bottom}
 .roll .r2{position:absolute;inset:0}
 .rc{display:inline-block}
-
 .top nav{display:flex;gap:20px;font-size:15px;font-weight:600}
 .top a{color:var(--ink);text-decoration:none;opacity:.55}.top a.cur,.top a:hover,.top a.logo{opacity:1}
 .eyebrow{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;margin:56px 0 0;opacity:.6}
@@ -1736,7 +2058,7 @@ h1,h2,.logo,.n b,.qn,.bignum{font-family:var(--head);font-stretch:125%;font-weig
 .cube{position:relative;width:var(--s);height:var(--s);transform-style:preserve-3d;animation:spin linear infinite}
 .face{position:absolute;inset:0;border:1px solid var(--ink);backface-visibility:visible}
 .cube.cw{--a:#F3F1EA;--b:#E3DFD3;--c:#F8F6F0}
-.cube.cy{--a:var(--yel);--b:#F3F1EA;--c:#D9BC36}
+.cube.cy{--a:#FFB401;--b:#F3F1EA;--c:#D9BC36}
 .cube.ck{--a:#20201E;--b:#F3F1EA;--c:#3A3A36}
 .face.f0{background:var(--a)}.face.f1{background:var(--b)}.face.f2{background:var(--c)}
 @keyframes spin{from{transform:rotateX(-20deg) rotateY(0deg) rotateZ(0deg)}to{transform:rotateX(340deg) rotateY(360deg) rotateZ(120deg)}}
@@ -1749,7 +2071,7 @@ h1,h2,.logo,.n b,.qn,.bignum{font-family:var(--head);font-stretch:125%;font-weig
 .strike::after{content:'';position:absolute;left:-4%;right:-3%;top:54%;height:.1em;background:var(--ink);border-radius:.1em;transform-origin:left;transform:rotate(-2deg) scaleX(0);animation:strike .6s .5s cubic-bezier(.6,0,.2,1) forwards}
 @keyframes strike{to{transform:rotate(-2deg) scaleX(1)}}
 @keyframes fadeg{to{color:#8E8D86}}
-.hl{background:linear-gradient(var(--yel),var(--yel)) no-repeat 0 90%/0 .32em;-webkit-box-decoration-break:clone;box-decoration-break:clone;animation:hl .8s 1.2s ease-out forwards}
+.hl{background:linear-gradient(#FFB401,#FFB401) no-repeat 0 90%/0 .32em;-webkit-box-decoration-break:clone;box-decoration-break:clone;animation:hl .8s 1.2s ease-out forwards}
 @keyframes hl{to{background-size:100% .32em}}
 .scrollhint{position:absolute;bottom:18px;left:clamp(20px,4vw,56px);opacity:.5}
 .scrollhint::after{content:'';display:block;width:1px;height:34px;background:var(--ink);margin-top:8px;animation:drip 1.8s ease-in-out infinite;transform-origin:top}
@@ -1785,16 +2107,13 @@ footer{opacity:.6;font-size:11px}
 .page{position:relative;isolation:isolate}.page>*:not(.scene){position:relative;z-index:1}
 .page>footer a{color:var(--ink)}
 .page>.top{position:relative}
-
 .dl{list-style:none;padding:0;margin:18px 0 0}
 .dl li{border-top:1px solid var(--line);padding:14px 0}
-
 .dl input[type=checkbox]{appearance:none;-webkit-appearance:none;width:22px;height:22px;flex:none;margin-top:3px;border:2px solid var(--ink);background:transparent;cursor:pointer;display:grid;place-content:center}
 .dl input[type=checkbox]:checked{background:#E8CC4F}
 .dl input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
 .dl .ck.on{text-decoration:line-through;color:#8E8D86}
 .dl small{display:block;margin:4px 0 0 36px;color:#6F6E68;font-size:13px}
-
 .x{background:none;border:0;border-bottom:1px solid currentColor;color:#6F6E68;font:inherit;font-size:13px;padding:0;margin-left:auto;cursor:pointer}
 .qs li{display:flex;gap:14px;align-items:flex-start}
 .qs .ed{flex:1}
@@ -1803,7 +2122,6 @@ footer{opacity:.6;font-size:11px}
 .dl .dr{display:flex;gap:14px;align-items:flex-start}
 .dl .dt.on{text-decoration:line-through;color:#8E8D86}
 .bf label{display:flex;align-items:baseline;gap:10px}
-
 .rv{display:grid;grid-template-columns:1fr;gap:28px;width:min(1120px,94vw);margin-left:calc(50% - min(1120px,94vw) / 2)}
 .rv-l .orig{margin:0}
 @media(min-width:900px){.rv{grid-template-columns:1fr 1fr;gap:48px}.rv-l{position:sticky;top:20px;align-self:start}}
@@ -1817,7 +2135,6 @@ footer{opacity:.6;font-size:11px}
 .pl em.confirmed{color:var(--moss)}.pl em.unclear{color:var(--amber)}
 .pl .none{margin:0;color:#8E8D86}
 @media(max-width:640px){.pl{grid-template-columns:1fr}}
-
 .past{margin:0 0 22px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
 .past .pi{display:inline-flex;gap:8px;align-items:baseline;font-size:16px;font-weight:600}
 .thread{display:flex;flex-direction:column;gap:14px;margin:18px 0 8px}
@@ -1828,6 +2145,9 @@ footer{opacity:.6;font-size:11px}
 .msg p{margin:0;white-space:pre-wrap;font-size:17px;font-weight:600;line-height:1.45}
 .msg textarea{width:100%;font:inherit;font-size:18px;font-weight:600;line-height:1.45;color:var(--ink);background:transparent;border:0;border-bottom:1px dashed var(--line);resize:vertical;outline:none;padding:2px 0}
 .fdoc{margin-top:34px;padding:34px 38px;background:#F4F2EC;border:1px solid var(--ink);max-width:820px}
+.ftitle{display:block;width:100%;font-family:var(--head);font-weight:400;font-size:clamp(30px,4vw,46px);line-height:1.05;letter-spacing:-.025em;margin:4px 0 22px;padding:0 0 6px;background:transparent;border:0;border-bottom:2px dashed #BDB8A8;color:var(--ink);border-radius:0;outline:none}
+.ftitle:hover{border-bottom-color:#FFB401}.ftitle:focus{border-bottom:2px solid #FFB401}
+@media print{.ftitle{border:0}}
 .fdoc h1{font-size:clamp(30px,4vw,46px);margin:4px 0 22px}
 .fs{padding:16px 0;border-top:1px solid var(--line)}
 .fs h3{font-family:var(--head);font-weight:400;font-size:22px;margin:0 0 8px;letter-spacing:-.01em}
@@ -1835,7 +2155,6 @@ footer{opacity:.6;font-size:11px}
 .fs .tbc,.fs li.tbc{color:var(--terra)}
 .fs textarea{width:100%;font:inherit;font-size:18px;font-weight:600;line-height:1.45;color:var(--ink);background:transparent;border:1px dashed var(--line);padding:8px;outline:none}
 @media print{body *{visibility:hidden}#fdoc,#fdoc *{visibility:visible}#fdoc{position:absolute;left:0;top:0;width:100%;border:0;background:#fff;padding:0}.noprint{display:none!important}}
-
 .notes li,.notes li q,.notes li blockquote,.notes li p{font-size:19px;font-weight:600;line-height:1.4;color:var(--ink)}
 .notes li .tag,.notes li .tagline{font-weight:700}
 .notes li small,.notes li .why{font-size:17px;font-weight:600;color:#2e2e2b;opacity:1}
@@ -1851,8 +2170,24 @@ footer{opacity:.6;font-size:11px}
 .bf textarea{font-size:19px;font-weight:600;line-height:1.45}
 .rv-l .orig{font-weight:600}
 @media(max-width:560px){.notes li,.notes li q,.qs li,.qs .ed textarea,.dl .dt,.pl li,.pl q{font-size:18px}}
+.page>footer.ft{opacity:1;font-size:17px;background:#1C1C1C;color:#EAE7DF;padding:clamp(56px,9vw,120px) 0 26px;margin-top:90px}
+.ft-in{max-width:1240px;margin:0 auto;padding:0 clamp(20px,4vw,56px)}
+.ft .ft-big{font-family:var(--head);font-weight:400;font-size:clamp(40px,8.4vw,126px);line-height:1;letter-spacing:-.03em;margin:0 0 48px;color:#EAE7DF;background:none;width:auto}
+.ft-strike{position:relative;color:#8E8D86}
+.ft-strike::after{content:'';position:absolute;left:-2%;right:-2%;top:54%;height:.09em;background:#EAE7DF}
+.ft-hl{background:#FFB401;color:#1C1C1C;padding:0 .1em}
+.ft-row{display:flex;flex-wrap:wrap;gap:28px 48px;align-items:center;justify-content:space-between;padding:30px 0;border-top:1px solid #3A3A36}
+.ft-cta{font:inherit;font-weight:700;font-size:19px;background:#FFB401;color:#1C1C1C;border:0;padding:16px 28px;cursor:pointer;border-radius:0}
+.ft-nav{display:flex;gap:30px;flex-wrap:wrap}
+.ft-nav button{background:none;border:0;color:#EAE7DF;font:inherit;font-size:14px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;padding:6px 0;position:relative}
+.ft-nav button::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:#FFB401;transform:scaleX(0);transform-origin:left;transition:transform .25s}
+.ft-nav button:hover::after,.ft-nav button:focus-visible::after{transform:scaleX(1)}
+.ft-bar{display:flex;justify-content:space-between;gap:16px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#8E8D86;padding-top:20px;border-top:1px solid #3A3A36}
+.page main p,.page main li,.page main .hint,.page main small,.page main h2,.page main .sub{background:var(--paper)}
+.page main p,.page main h2{width:fit-content;max-width:100%}
+.page main .fdoc p,.page main .fdoc li,.page main .fdoc h2,.page main .msg p,.page main .input p{background:transparent}
+@media(max-width:560px){.ft-row{flex-direction:column;align-items:flex-start}.ft-bar{flex-direction:column}}
 `;
-
 function Page() {
   return (
     <>
@@ -1861,7 +2196,6 @@ function Page() {
     </>
   );
 }
-
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
