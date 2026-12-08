@@ -1801,7 +1801,6 @@ function Home({ go }: { go: (auto: boolean) => void }) {
             See an example
           </button>
         </div>
-        <p className="mono scrollhint">Scroll</p>
       </section>
       <section className="hwrap block" id="how">
         <p className="mono eyebrow">How it works</p>
