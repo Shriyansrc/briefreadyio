@@ -1,26 +1,54 @@
-# Briefreadyio
+# BriefReady
 
-Create a minimal Vite React TypeScript app called BriefReady (a tool that turns a vague client message into a clear brief). Keep the UI to a single plain page with the title "BriefReady", no login, no database tables. Enable Lovable Cloud and the Lovable AI gateway, and add one edge function named "analyse" that takes {text: string} and returns JSON from the gateway using the default model. Do not add any other features. I will replace the front-end code by hand afterwards.
+Turn a vague client message into a clear brief.
 
-This project was built with [Lovable](https://lovable.dev).
+Paste what the client sent. BriefReady marks what is settled, what is vague and what nobody said, then writes the brief and the questions to send back.
 
-**Live app**: https://briefreadyio.lovable.app
+Live app: https://briefreadyio.lovable.app
 
-## Build with Lovable
+## What it does
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/7a9c5592-08f0-43cc-b9c5-a3ec0ec66a7d).
+1. **Review**: highlights the client's message. Specific details are marked as confirmed, vague words ("modern", "simple", "fast") as unclear, and areas nobody mentioned (budget, deadline, audience, scope, look and brand, platform, content and assets, decision maker, success measure) as missing.
+2. **Brief**: a draft brief built only from what the client wrote. Anything unknown says "To be confirmed". Nothing is invented.
+3. **Questions**: a ranked list of questions to send back, each with a reason. Add, edit or remove them.
+4. **Deliverables**: a checklist of what to build, with the client's own wording as evidence.
+5. **Final brief**: paste the client's answers and get a structured brief (summary and goals, deliverables, target audience, budget and exact timeline, brand and competitor context, constraints). Each fact appears once, missing items say "Not given". Editable title, Download .txt, Save as PDF, Copy.
+6. **AI second opinion (optional)**: one button sends the message to an AI service to sharpen the questions. It only runs when pressed. The rule-based result is complete without it.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+Past requests are saved in the browser (localStorage). Nothing is sent anywhere unless the AI button is pressed.
 
-## Development
+## How it works
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+The analysis is rule-based and runs in the browser: vague-word detection, detail detection (numbers, dates, names, lists), area matching and a slot-based brief builder. The optional AI step calls a TanStack Start server function (`src/lib/analyse.functions.ts`) that uses the Lovable AI gateway.
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+## Stack
+
+- TanStack Start (React, Vite, TypeScript)
+- Lovable Cloud and the Lovable AI gateway for the optional AI step
+- Main route: `src/routes/index.tsx`
+
+## Run locally
+
+```bash
+npm install
 npm run dev
 ```
+
+Build: `npm run build`.
+
+## Project structure
+
+```
+src/routes/index.tsx          landing page, tool, final brief builder, footer
+src/routes/api/analyse.ts     HTTP endpoint for external callers
+src/lib/analyse.functions.ts  server function for the AI second opinion
+src/lib/analyse.server.ts     AI gateway call
+```
+
+## Environment
+
+The repository holds only public client values (project URL and publishable key). The AI gateway key is held server side by Lovable and is not in this repository.
+
+## Built for
+
+CodeCrafters India, Round 2. Built with [Lovable](https://lovable.dev).
