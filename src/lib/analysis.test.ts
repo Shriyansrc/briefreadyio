@@ -78,7 +78,7 @@ describe("corrections and memory", () => {
   it("drops the question for a point the user settled", () => {
     const a = analyse(text);
     const before = questionsFor(a).length;
-    const o = { labels: { [pointKey(a.points[0], a)]: "Confirmed" as const }, vague: [] };
+    const o = { labels: { [pointKey(a.points[0]!, a)]: "Confirmed" as const }, vague: [] };
     expect(questionsFor(applyOverrides(a, o)).length).toBeLessThan(before);
   });
 
