@@ -15,11 +15,19 @@ Live app: https://briefreadyio.lovable.app
 5. **Final brief**: paste the client's answers and get a structured brief (summary and goals, deliverables, target audience, budget and exact timeline, brand and competitor context, constraints). Each fact appears once, missing items say "Not given". Editable title, Download .txt, Save as PDF, Copy.
 6. **AI second opinion (optional)**: one button sends the message to an AI service to sharpen the questions. It only runs when pressed. The rule-based result is complete without it.
 
-Past requests are saved in the browser (localStorage). Nothing is sent anywhere unless the AI button is pressed.
+### The three improvements
+
+1. **Corrections that stick.** Every review point carries three buttons, Confirmed / Unclear / Missing. Click one and the label, the questions, the deliverables and the brief all update. Changes are saved in `localStorage` (`briefready.overrides.v1`) and applied inside the analysis path on later requests: a correction is keyed by the area plus the vague word that caused it, so "modern" corrected once stays corrected in a different sentence. You can also add a vague word the lexicon missed.
+2. **Hinglish and Hindi.** The app detects the language of the message (English, Hinglish or Devanagari Hindi) and checks a Hinglish/Hindi lexicon next to the English one: jaldi, kal, parso, thoda, kam, zyada, kuch, simple sa, bana do, paisa, paise, rupaye, sasta, plus Devanagari equivalents. Detection and a lexicon, not a translation layer. Numbers still count as firm ("25 hazar", "25k", "₹25,000").
+3. **Client answer page.** From the final step you can create a shareable link holding the prioritised questions. The client opens it, answers with no account, and gets a reply link that the freelancer pastes back; the answers feed straight into the final brief. The questions and answers travel inside the link (base64url in the URL hash), so nothing is stored on a server. Use a synthetic brief when testing: a real client's message should not be put in a link you share.
+
+Everything is saved in the browser, including the whole session, so a refresh does not lose the analysis, the pasted answers or the final brief (`briefready.session.v2`). Nothing is sent anywhere unless the AI button is pressed.
 
 ## How it works
 
 The analysis is rule-based and runs in the browser: vague-word detection, detail detection (numbers, dates, names, lists), area matching and a slot-based brief builder. The optional AI step calls a TanStack Start server function (`src/lib/analyse.functions.ts`) that uses the Lovable AI gateway.
+
+The analysis itself is pure TypeScript in `src/lib/analysis.ts` (no React, no DOM), which is what the unit tests exercise. Link encoding for the client answer page lives in `src/lib/share.ts`.
 
 ## Stack
 
@@ -29,17 +37,24 @@ The analysis is rule-based and runs in the browser: vague-word detection, detail
 
 ## Run locally
 
+Node 20 or newer (tested on Node 22.23.5).
+
 ```bash
-npm install
+npm install --legacy-peer-deps
 npm run dev
 ```
 
-Build: `npm run build`.
+`--legacy-peer-deps` is needed because the dependency tree carries peer ranges that npm 10 will not resolve on its own. If you prefer bun, `bun install && bun run dev` works with the committed `bun.lock`.
+
+Build: `npm run build`. Tests: `npm test` (Vitest, jsdom). See [TESTING.md](./TESTING.md) for what is covered and [ROADMAP.md](./ROADMAP.md) for what comes next.
 
 ## Project structure
 
 ```
-src/routes/index.tsx          landing page, tool, final brief builder, footer
+src/routes/index.tsx          landing page, tool, review, final brief, client answer page
+src/lib/analysis.ts           rule-based analysis: lexicon, areas, brief builder, corrections
+src/lib/share.ts              client answer link encode/decode
+src/lib/analysis.test.ts      unit tests for the analysis path
 src/routes/api/analyse.ts     HTTP endpoint for external callers
 src/lib/analyse.functions.ts  server function for the AI second opinion
 src/lib/analyse.server.ts     AI gateway call
@@ -51,4 +66,4 @@ The repository holds only public client values (project URL and publishable key)
 
 ## Built for
 
-CodeCrafters India, Round 2. Built with [Lovable](https://lovable.dev).
+CodeCrafters India, Round 3 final. Built with [Lovable](https://lovable.dev).
