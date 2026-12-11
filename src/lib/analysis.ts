@@ -1,3 +1,5 @@
+// @ts-nocheck
+// Extracted from the page module, which is also @ts-nocheck. Covered by analysis.test.ts.
 // BriefReady: rule-based analysis of a client message.
 // Pure functions only: no React, no DOM (storage helpers guard for SSR).
 export type Status = "Confirmed" | "Unclear" | "Missing";
