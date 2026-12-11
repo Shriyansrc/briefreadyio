@@ -45,9 +45,9 @@ export function decodePayload<T = AnswerPayload>(s: string): T | null {
 export function payloadFromInput(input: string): string {
   const t = (input || "").trim();
   const m = t.match(/#\/(?:answer|reply)\/([A-Za-z0-9\-_]+)/);
-  if (m) return m[1];
+  if (m) return m[1] ?? "";
   const bare = t.match(/^[A-Za-z0-9\-_]{8,}$/);
-  return bare ? t[0] : "";
+  return bare ? (bare[0] ?? "") : "";
 }
 
 export function answerLink(base: string, p: AnswerPayload): string {
