@@ -40,13 +40,13 @@ The analysis itself is pure TypeScript in `src/lib/analysis.ts` (no React, no DO
 Node 20 or newer (tested on Node 22.23.5).
 
 ```bash
-npm install --legacy-peer-deps
+npm install
 npm run dev
 ```
 
-`--legacy-peer-deps` is needed because the dependency tree carries peer ranges that npm 10 will not resolve on its own. If you prefer bun, `bun install && bun run dev` works with the committed `bun.lock`.
+The committed `.npmrc` sets `legacy-peer-deps=true`, because this dependency tree carries peer ranges npm 10 will not resolve on its own (without it, `npm install` stops with "Cannot read properties of null (reading 'edgesOut')"). If you prefer bun, `bun install && bun run dev` works with the committed `bun.lock`.
 
-Build: `npm run build`. Tests: `npm test` (Vitest, jsdom). See [TESTING.md](./TESTING.md) for what is covered and [ROADMAP.md](./ROADMAP.md) for what comes next.
+Build: `npm run build`. Tests: `npm test` (Vitest, jsdom). Type check: `npx tsc --noEmit`. See [TESTING.md](./TESTING.md) for what is covered and [ROADMAP.md](./ROADMAP.md) for what comes next.
 
 ## Project structure
 
