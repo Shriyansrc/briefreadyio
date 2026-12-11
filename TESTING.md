@@ -3,7 +3,7 @@
 Two layers: unit tests on the analysis path (`npm test`), and the journeys below, run by hand in a browser against the dev server at desktop width and at 390px.
 
 ```bash
-npm install --legacy-peer-deps
+npm install
 npm test          # Vitest, 15 tests
 npm run dev       # http://localhost:8080
 ```
