@@ -11,7 +11,7 @@ import {
 } from "@/lib/analysis";
 import { answerLink, replyLink, decodePayload, payloadFromInput, answersToReplies } from "@/lib/share";
 import type { AnswerPayload, ReplyPayload } from "@/lib/share";
-import { pullAccountData, pushAccountData, mergeOverrides, mergeRequests } from "@/lib/account";
+import { pullAccountData, pushAccountData, mergeOverrides, mergeRequests, isDemoAccount } from "@/lib/account";
 import type { Analysis, Point, Status, Question, FinSec, Deliv, Overrides } from "@/lib/analysis";
 type Tab = "review" | "brief" | "questions" | "deliver" | "final";
 const STAGGER = 0.03;
@@ -174,6 +174,7 @@ function Tool({ auto }: { auto: boolean }) {
   const [imported, setImported] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [acct, setAcct] = useState<string | null>(null);
+  const [demoSession, setDemoSession] = useState(false);
   const briefGen = useRef<{ area: string; text: string }[]>([]);
   const nid = useRef(1);
   useEffect(() => {
@@ -216,6 +217,13 @@ function Tool({ auto }: { auto: boolean }) {
       const acctData = await pullAccountData();
       if (!alive || !acctData) return;
       setAcct(acctData.email);
+      // The demo login is shared with everyone who opens the page, so its session
+      // never reads from or writes to the account: one visitor's text can never
+      // appear for the next one.
+      if (isDemoAccount(acctData.email)) {
+        setDemoSession(true);
+        return;
+      }
       const mergedOv = mergeOverrides(loadOverrides(), acctData.data.overrides);
       setOv(mergedOv);
       saveOverrides(mergedOv);
@@ -230,16 +238,17 @@ function Tool({ auto }: { auto: boolean }) {
     };
   }, []);
   useEffect(() => {
-    if (!acct) return;
+    if (!acct || demoSession) return;
     const t = setTimeout(() => {
       void pushAccountData({ requests: hist, overrides: ov });
     }, 1200);
     return () => clearTimeout(t);
-  }, [acct, hist, ov]);
+  }, [acct, demoSession, hist, ov]);
   useEffect(() => {
     if (!sid || !analysis) return;
     const rec = { id: sid, ts: Date.now(), name, text: source, qs: qs.map((q) => q.text), replies, fin, ftitle };
-    const h = [rec, ...loadHist().filter((x: any) => x.id !== sid)];
+    const sameText = (x: any) => (x.text || "").trim() === (rec.text || "").trim();
+    const h = [rec, ...loadHist().filter((x: any) => x.id !== sid && !sameText(x))];
     saveHist(h);
     setHist(h.slice(0, 12));
   }, [qs, replies, fin, name, sid, ftitle]); // eslint-disable-line
@@ -657,9 +666,11 @@ function Tool({ auto }: { auto: boolean }) {
                       </div>
                       {ov.vague.length > 0 && <p className="hint">Your vague words: {ov.vague.join(", ")}</p>}
                       <p className="hint">
-                        {acct
-                          ? "Signed in as " + acct + ". Your corrections and past requests are saved to this account, so they follow you to another browser."
-                          : "Saved in this browser. Sign in from the header to keep them with your account instead."}
+                        {acct && demoSession
+                          ? "Signed in as the demo account. This is a sample session: your requests and corrections stay in this browser and are not saved to the account."
+                          : acct
+                            ? "Signed in as " + acct + ". Your corrections and past requests are saved to this account, so they follow you to another browser."
+                            : "Saved in this browser. Sign in from the header to keep them with your account instead."}
                       </p>
                     </div>
                     <div className="pulled">
