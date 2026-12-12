@@ -83,7 +83,7 @@ export function AuthScreen({ reset = false }: { reset?: boolean }) {
       </> : <>
         {!reset && mode === "signin" && <div className="auth-demo">
           <p className="auth-demo-title">Demo account</p>
-          <p className="auth-demo-note">No sign-up needed. This account holds sample data only, so you can try a signed-in session in one click.</p>
+          <p className="auth-demo-note">No sign-up needed. This is a sample session: anything you type stays in this browser and is not saved to the account, so the next visitor starts clean.</p>
           <p className="auth-demo-cred"><span>Email</span> {DEMO_ACCOUNT.email}</p>
           <p className="auth-demo-cred"><span>Password</span> {DEMO_ACCOUNT.password}</p>
           <button className="auth-text" type="button" disabled={busy} onClick={() => { setEmail(DEMO_ACCOUNT.email); setPassword(DEMO_ACCOUNT.password); setError(""); setMessage(""); }}>Fill the demo login</button>
