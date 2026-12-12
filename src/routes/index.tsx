@@ -471,7 +471,13 @@ function Tool({ auto }: { auto: boolean }) {
         </p>
         {hist.length > 0 && (
           <div className="past">
-            <span className="mono">Past requests, saved in this browser</span>
+            <span className="mono">
+              {acct && !demoSession
+                ? "Past requests, saved to this browser and your account"
+                : demoSession
+                  ? "Past requests, saved in this browser (demo session)"
+                  : "Past requests, saved in this browser"}
+            </span>
             {hist.map((h) => (
               <span className="pi" key={h.id}>
                 <button className="link" onClick={() => restore(h)}>
