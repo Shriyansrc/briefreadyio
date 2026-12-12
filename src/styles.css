@@ -198,3 +198,10 @@
   .page .top { flex-wrap: wrap; }
   .page .top nav { flex-wrap: wrap; align-items: center; }
 }
+
+.auth-demo{border:1px solid currentColor;padding:14px 16px;margin:18px 0 6px;background:rgba(233,205,75,.16)}
+.auth-demo-title{font-weight:700;margin:0 0 4px}
+.auth-demo-note{margin:0 0 8px;font-size:14px;line-height:1.4}
+.auth-demo-cred{margin:0 0 2px;font-family:var(--mono,monospace);font-size:13px;word-break:break-all}
+.auth-demo-cred span{display:inline-block;min-width:74px;text-transform:uppercase;letter-spacing:.06em;font-size:11px;opacity:.7}
+.auth-demo .auth-text{margin-top:8px}
