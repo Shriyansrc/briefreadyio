@@ -42,6 +42,15 @@ All passing (15 tests, `npx vitest run`, Node 22.23.5).
 | 15 | Mobile 390px: label buttons and share box | Label buttons fit inside the viewport (right edge 378 of 390), share box readable. Pass |
 | 16 | Mobile 390px: background cubes | Hidden below 560px and `pointer-events: none` at every width. Pass |
 
+## Accounts (12 Dec 2026)
+
+| # | Journey | Result |
+| --- | --- | --- |
+| 17 | Sign in as the demo account from the sign-in screen | Signs in, header shows the email, tool unchanged. Pass |
+| 18 | Save a request and a correction while signed in, reload | Request and correction come back from the account. Pass |
+| 19 | Signed-out journey, start to final brief | Identical to before, no wall, no prompt. Pass |
+| 20 | Client answer link opened signed out | Opens and answers with no account. Pass |
+
 ## Not covered yet
 
 - No automated end-to-end suite; the journeys above are scripted with Puppeteer but not committed as a test run.
