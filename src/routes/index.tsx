@@ -11,6 +11,7 @@ import {
 } from "@/lib/analysis";
 import { answerLink, replyLink, decodePayload, payloadFromInput, answersToReplies } from "@/lib/share";
 import type { AnswerPayload, ReplyPayload } from "@/lib/share";
+import { pullAccountData, pushAccountData, mergeOverrides, mergeRequests } from "@/lib/account";
 import type { Analysis, Point, Status, Question, FinSec, Deliv, Overrides } from "@/lib/analysis";
 type Tab = "review" | "brief" | "questions" | "deliver" | "final";
 const STAGGER = 0.03;
@@ -172,6 +173,7 @@ function Tool({ auto }: { auto: boolean }) {
   const [replyIn, setReplyIn] = useState("");
   const [imported, setImported] = useState("");
   const [hydrated, setHydrated] = useState(false);
+  const [acct, setAcct] = useState<string | null>(null);
   const briefGen = useRef<{ area: string; text: string }[]>([]);
   const nid = useRef(1);
   useEffect(() => {
@@ -206,6 +208,34 @@ function Tool({ auto }: { auto: boolean }) {
     if (!hydrated || !source) return;
     saveSession({ text, source, name, qs, dl, done, replies, fin, ftitle, tab, sid, brief, briefGen: briefGen.current });
   }, [hydrated, text, source, name, qs, dl, done, replies, fin, ftitle, tab, sid, brief]);
+  // A signed-in account carries the saved requests and the remembered corrections,
+  // so they follow the person to another browser. Signed out, nothing changes.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const acctData = await pullAccountData();
+      if (!alive || !acctData) return;
+      setAcct(acctData.email);
+      const mergedOv = mergeOverrides(loadOverrides(), acctData.data.overrides);
+      setOv(mergedOv);
+      saveOverrides(mergedOv);
+      const mergedHist = mergeRequests(loadHist(), acctData.data.requests);
+      if (mergedHist.length) {
+        saveHist(mergedHist);
+        setHist(mergedHist);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!acct) return;
+    const t = setTimeout(() => {
+      void pushAccountData({ requests: hist, overrides: ov });
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [acct, hist, ov]);
   useEffect(() => {
     if (!sid || !analysis) return;
     const rec = { id: sid, ts: Date.now(), name, text: source, qs: qs.map((q) => q.text), replies, fin, ftitle };
@@ -626,6 +656,11 @@ function Tool({ auto }: { auto: boolean }) {
                         )}
                       </div>
                       {ov.vague.length > 0 && <p className="hint">Your vague words: {ov.vague.join(", ")}</p>}
+                      <p className="hint">
+                        {acct
+                          ? "Signed in as " + acct + ". Your corrections and past requests are saved to this account, so they follow you to another browser."
+                          : "Saved in this browser. Sign in from the header to keep them with your account instead."}
+                      </p>
                     </div>
                     <div className="pulled">
                       <h2>Pulled from the message</h2>
