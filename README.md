@@ -15,6 +15,14 @@ Live app: https://briefreadyio.lovable.app
 5. **Final brief**: paste the client's answers and get a structured brief (summary and goals, deliverables, target audience, budget and exact timeline, brand and competitor context, constraints). Each fact appears once, missing items say "Not given". Editable title, Download .txt, Save as PDF, Copy.
 6. **AI second opinion (optional)**: one button sends the message to an AI service to sharpen the questions. It only runs when pressed. The rule-based result is complete without it.
 
+### Accounts
+
+The tool works with no account. Signing in is optional and adds one thing: your saved requests and your remembered corrections are stored on your account (in Supabase `user_metadata`, no new table) instead of only in that browser.
+
+- Sign in or sign up from the header. Email and password, with a password reset by email.
+- A demo account is printed on the sign-in screen, with a button that fills it in. It holds sample data only.
+- The client answer link never asks anyone to sign in.
+
 ### The three improvements
 
 1. **Corrections that stick.** Every review point carries three buttons, Confirmed / Unclear / Missing. Click one and the label, the questions, the deliverables and the brief all update. Changes are saved in `localStorage` (`briefready.overrides.v1`) and applied inside the analysis path on later requests: a correction is keyed by the area plus the vague word that caused it, so "modern" corrected once stays corrected in a different sentence. You can also add a vague word the lexicon missed.
