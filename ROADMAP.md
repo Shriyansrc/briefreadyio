@@ -2,6 +2,13 @@
 
 Dated, smallest-first. Nothing here is a promise of a date; the dates are when each step is worth starting.
 
+## Accounts (12 Dec 2026)
+
+- Email and password sign-up, sign-in, sign-out and password reset, on the project's built-in backend.
+- One demo account, printed on the sign-in screen with a one-click fill, holding sample data only.
+- A signed-in account keeps its saved requests and its remembered corrections in its own Supabase user_metadata, so they follow the person to another browser. No new table, no migration.
+- Signed-out visitors keep the whole tool, and the client answer link stays account-free.
+
 ## Done before the Round 3 submission (Dec 2026)
 
 - Click-to-change review labels, remembered across requests (`briefready.overrides.v1`).
