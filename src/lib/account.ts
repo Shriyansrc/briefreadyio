@@ -8,6 +8,12 @@ export interface AccountSnapshot {
   overrides: Overrides;
 }
 
+/** The shared demo login. Its session is deliberately browser-local. */
+export const DEMO_EMAIL = "demo@briefreadyio.app";
+export function isDemoAccount(email: string | null | undefined): boolean {
+  return (email ?? "").trim().toLowerCase() === DEMO_EMAIL;
+}
+
 const EMPTY: Overrides = { labels: {}, vague: [] };
 const MAX_BYTES = 60000;
 
