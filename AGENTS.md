@@ -32,3 +32,6 @@ use the editor.
 - The "analyse" endpoint is a TanStack server route at POST /api/analyse (src/routes/api/analyse.ts), not a Supabase Edge Function: this stack does not use new Edge Functions.
 - AI calls use @lovable.dev/ai-gateway on the server only, with the workspace default text model.
 - The app's own UI calls the AI through the sharpenQuestions server function (src/lib/analyse.functions.ts), not fetch('/api/analyse'): raw fetches to /api routes are rejected (401) inside the Lovable preview. /api/analyse stays for outside callers; both share src/lib/analyse.server.ts.
+- AuthProvider owns the single Cloud Auth session subscription and cache invalidation; header account controls consume it so login state stays consistent.
+- Authentication screens live at public /auth and /reset-password; existing tool and share links remain public because authentication does not imply an access restriction.
+- Social sign-in uses the generated Lovable broker, not direct OAuth calls, so the editor preview works; password recovery requires a recovery session and signs out after updating.

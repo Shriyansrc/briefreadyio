@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
 import { sharpenQuestions } from "@/lib/analyse.functions";
+import { AccountControl } from "@/components/auth-provider";
 import {
   analyse, analyseWithOverrides, questionsFor, briefFor, deliverablesFor, extractFor, finalFor, suggestTitle,
   EXAMPLE, SAMPLES, loadOverrides, saveOverrides, pointKey, EMPTY_OVERRIDES,
@@ -1511,6 +1512,7 @@ function App() {
           <button onClick={() => go(false)} className={view === "tool" ? "cur" : ""}>
             Start
           </button>
+          <AccountControl />
         </nav>
       </header>
       {view === "answer" || view === "reply" ? (
@@ -1809,6 +1811,10 @@ export const Route = createFileRoute("/")({
     meta: [
       { title: "BriefReady" },
       { name: "description", content: "Turn a vague client message into a clear brief." },
+      { property: "og:title", content: "BriefReady" },
+      { property: "og:description", content: "Turn a vague client message into a clear brief." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Page,
