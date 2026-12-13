@@ -9,6 +9,7 @@ import {
   analyse, analyseWithOverrides, questionsFor, briefFor, deliverablesFor, extractFor, finalFor, suggestTitle,
   EXAMPLE, SAMPLES, loadOverrides, saveOverrides, pointKey, EMPTY_OVERRIDES,
 } from "@/lib/analysis";
+import { addCustomSection, removeSection, updateSection, briefToText } from "@/lib/brief-text";
 import { answerLink, replyLink, decodePayload, payloadFromInput, answersToReplies } from "@/lib/share";
 import type { AnswerPayload, ReplyPayload } from "@/lib/share";
 import { pullAccountData, pushAccountData, mergeOverrides, mergeRequests, isDemoAccount } from "@/lib/account";
@@ -176,6 +177,8 @@ function Tool({ auto }: { auto: boolean }) {
   const [acct, setAcct] = useState<string | null>(null);
   const [demoSession, setDemoSession] = useState(false);
   const briefGen = useRef<{ area: string; text: string }[]>([]);
+  // Index of the section that should take focus after "Add a custom section".
+  const focusSec = useRef<number | null>(null);
   const nid = useRef(1);
   useEffect(() => {
     setHist(loadHist());
@@ -277,6 +280,12 @@ function Tool({ auto }: { auto: boolean }) {
     saveHist(h);
     setHist(h);
   }
+  function addSection() {
+    const next = addCustomSection(fin ?? []);
+    focusSec.current = next.length - 1;
+    setFin(next);
+    setEditFin(true);
+  }
   function addReply() {
     if (!draft.trim()) return;
     const n = [...replies, draft.trim()];
@@ -286,9 +295,7 @@ function Tool({ auto }: { auto: boolean }) {
     setEditFin(false);
   }
   const finTitle = (ftitle ?? "").trim() || name.trim() || suggestTitle(source);
-  const finText = () =>
-    `PROJECT BRIEF - ${finTitle}\n${new Date().toLocaleDateString()}\n\n` +
-    (fin ?? []).map((b) => `${b.area.toUpperCase()}\n${b.text.trim() || "To be confirmed"}`).join("\n\n");
+  const finText = () => briefToText(finTitle, fin);
   function downloadFin() {
     const u = URL.createObjectURL(new Blob([finText()], { type: "text/plain" }));
     const l = document.createElement("a");
@@ -988,17 +995,32 @@ function Tool({ auto }: { auto: boolean }) {
                         placeholder="Brief title"
                       />
                       {fin.map((b, i) => (
-                        <section className="fs" key={b.area + i}>
-                          <h3>{b.area}</h3>
+                        <section className={"fs" + (b.custom ? " fsc" : "")} key={i}>
+                          {editFin && b.custom ? (
+                            <input
+                              className="fsh"
+                              aria-label={"Section title " + (i + 1)}
+                              value={b.area}
+                              placeholder="Section title"
+                              ref={(el) => {
+                                if (el && focusSec.current === i) {
+                                  focusSec.current = null;
+                                  el.focus();
+                                  el.select();
+                                }
+                              }}
+                              onChange={(e) => setFin(updateSection(fin, i, { area: e.target.value }))}
+                            />
+                          ) : (
+                            <h3>{b.area}</h3>
+                          )}
                           {editFin ? (
                             <textarea
-                              aria-label={"Edit " + b.area}
+                              aria-label={"Edit " + (b.area || "section " + (i + 1))}
                               rows={Math.max(3, b.text.split("\n").length + 1)}
                               value={b.text}
                               placeholder="To be confirmed"
-                              onChange={(e) =>
-                                setFin(fin.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))
-                              }
+                              onChange={(e) => setFin(updateSection(fin, i, { text: e.target.value }))}
                             />
                           ) : b.text.trim() ? (
                             <ul>
@@ -1017,8 +1039,18 @@ function Tool({ auto }: { auto: boolean }) {
                           ) : (
                             <p className="tbc">To be confirmed</p>
                           )}
+                          {editFin && b.custom && (
+                            <div className="row act noprint">
+                              <button className="link" onClick={() => setFin(removeSection(fin, i))}>
+                                Remove this section
+                              </button>
+                            </div>
+                          )}
                         </section>
                       ))}
+                      <button className="fsadd noprint" type="button" onClick={addSection}>
+                        <span aria-hidden="true">+</span> Add a custom section
+                      </button>
                       <div className="row act noprint">
                         <button className="go" onClick={downloadFin}>
                           Download .txt
@@ -1781,6 +1813,13 @@ footer{opacity:.6;font-size:11px}
 .fs ul{margin:0;padding-left:20px}.fs li{margin:0 0 7px;font-size:18px;font-weight:600;line-height:1.45}
 .fs .tbc,.fs li.tbc{color:var(--terra)}
 .fs textarea{width:100%;font:inherit;font-size:18px;font-weight:600;line-height:1.45;color:var(--ink);background:transparent;border:1px dashed var(--line);padding:8px;outline:none}
+.fsc{border-top:1px dashed #BDB8A8}
+.fsh{display:block;width:100%;font-family:var(--head);font-weight:400;font-size:22px;letter-spacing:-.01em;margin:0 0 8px;padding:2px 0;background:transparent;border:0;border-bottom:1px dashed var(--line);color:var(--ink);border-radius:0;outline:none}
+.fsh:hover{border-bottom-color:#FFB401}.fsh:focus{border-bottom:1px solid #FFB401}
+.fsadd{display:block;width:100%;margin:18px 0 0;padding:15px 16px;border:1.5px dashed #BDB8A8;background:transparent;color:#6F6E68;font:inherit;font-size:16px;font-weight:600;text-align:center;cursor:pointer;border-radius:0}
+.fsadd span{font-size:19px;line-height:1;margin-right:5px}
+.fsadd:hover{border-color:#FFB401;color:var(--ink);background:#FFB40114}
+.fsadd:focus-visible{outline:2px solid #FFB401;outline-offset:3px}
 @media print{body *{visibility:hidden}#fdoc,#fdoc *{visibility:visible}#fdoc{position:absolute;left:0;top:0;width:100%;border:0;background:#fff;padding:0}.noprint{display:none!important}}
 .notes li,.notes li q,.notes li blockquote,.notes li p{font-size:19px;font-weight:600;line-height:1.4;color:var(--ink)}
 .notes li .tag,.notes li .tagline{font-weight:700}
@@ -1849,6 +1888,7 @@ footer{opacity:.6;font-size:11px}
   .tabs button{font-size:15px;padding:4px 0 7px}
   .scene{display:none}
   .fdoc{padding:22px 16px}
+  .fsadd{font-size:15px;padding:13px 10px}
   .notes li{padding:14px 0;grid-template-columns:1fr}
   .lbl{grid-column:1}
   .sharebox{padding:14px 14px}
