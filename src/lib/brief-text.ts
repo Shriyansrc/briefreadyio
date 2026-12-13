@@ -23,7 +23,7 @@ export function factsFor(list: FinSec[] | null, skip: number): string {
       const lines = b.text
         .split("\n")
         .map((l) => l.replace(/^\s*-\s*/, "").trim())
-        .filter((l) => l && !/^to be confirmed$/i.test(l));
+        .filter((l) => l && !/^(to be confirmed|not given|not stated|unknown)\.?$/i.test(l));
       return lines.length ? b.area.trim() + ": " + lines.join("; ") : "";
     })
     .filter(Boolean)
