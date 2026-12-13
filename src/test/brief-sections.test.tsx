@@ -56,11 +56,13 @@ describe("Custom brief sections", () => {
     const list: FinSec[] = [
       { area: "Budget", text: "- 25k" },
       { area: "Platform", text: "- To be confirmed" },
+      { area: "Deliverables", text: "- Not given." },
       { area: "Custom section", text: "", custom: true },
     ];
     const facts = factsFor(list, 2);
     expect(facts).toContain("Budget: 25k");
     expect(facts).not.toContain("To be confirmed");
+    expect(facts).not.toContain("Not given");
     expect(facts).not.toContain("Custom section");
     expect(factsFor(list, 0)).not.toContain("Budget");
   });
