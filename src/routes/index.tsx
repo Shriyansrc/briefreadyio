@@ -736,7 +736,7 @@ function Tool({ auto }: { auto: boolean }) {
                       </label>
                       <textarea
                         id={"b" + i}
-                        rows={2}
+                        rows={Math.max(2, b.text.split("\n").length + 1)}
                         value={b.text}
                         placeholder="To be confirmed"
                         onChange={(e) => setBrief(brief.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
@@ -1585,7 +1585,7 @@ const CSS = `
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55}
 .wrap{max-width:780px;margin:0 auto;padding:0 22px}
-.top{max-width:780px;margin:0 auto;padding:14px 22px;display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);gap:12px}
+.top{max-width:780px;margin:0 auto;padding:14px 22px;display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);gap:12px;background:var(--paper)}
 .logo{font-family:var(--head);font-size:17px;letter-spacing:-.02em}
 .tagline{font-size:13px;opacity:.6}
 h1{font-family:var(--head);font-weight:400;font-size:clamp(30px,5vw,46px);line-height:1.05;letter-spacing:-.025em;margin:48px 0 14px}
@@ -1674,7 +1674,12 @@ h1,h2,.logo,.n b,.qn,.bignum{font-family:var(--head);font-stretch:125%;font-weig
 .top nav{gap:28px;font-size:12px}
 .top nav button{font:inherit;letter-spacing:inherit;text-transform:inherit;background:none;border:0;padding:0;color:var(--ink);opacity:.7;cursor:pointer}
 .top nav button:hover,.top nav button.cur{opacity:1}
-.scene{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.scene{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;
+  /* The cubes are decoration. They stay in the outer margins so they never sit
+     behind anything readable or tappable: the content column is capped at
+     1240px, so everything inside that width is masked out. */
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(50% - 660px),transparent calc(50% - 620px),transparent calc(50% + 620px),#000 calc(50% + 660px),#000 100%);
+  mask-image:linear-gradient(90deg,#000 0,#000 calc(50% - 660px),transparent calc(50% - 620px),transparent calc(50% + 620px),#000 calc(50% + 660px),#000 100%)}
 .cwrap{position:absolute;perspective:700px}
 .mover{width:100%;height:100%;will-change:transform}
 .cube{position:relative;width:var(--s);height:var(--s);transform-style:preserve-3d;animation:spin linear infinite}
