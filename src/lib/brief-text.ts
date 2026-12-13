@@ -19,8 +19,14 @@ export function updateSection(list: FinSec[], index: number, patch: Partial<FinS
 
 // The downloaded .txt has to match what is on screen, so it is built from the
 // same sections the page renders, in the same order.
-export function briefToText(title: string, list: FinSec[] | null, date: Date = new Date()): string {
-  const head = "PROJECT BRIEF - " + title + "\n" + date.toLocaleDateString() + "\n\n";
+export function briefToText(
+  title: string,
+  list: FinSec[] | null,
+  date: Date = new Date(),
+  approvedOn: string | null = null,
+): string {
+  const stamp = approvedOn ? "Approved by the client on " + approvedOn + "\n" : "";
+  const head = "PROJECT BRIEF - " + title + "\n" + date.toLocaleDateString() + "\n" + stamp + "\n";
   const body = (list ?? []).map((b) => b.area.toUpperCase() + "\n" + (b.text.trim() || "To be confirmed")).join("\n\n");
   return head + body;
 }
