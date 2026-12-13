@@ -9,7 +9,7 @@ import {
   analyse, analyseWithOverrides, questionsFor, briefFor, deliverablesFor, extractFor, finalFor, suggestTitle,
   EXAMPLE, SAMPLES, loadOverrides, saveOverrides, pointKey, EMPTY_OVERRIDES,
 } from "@/lib/analysis";
-import { addCustomSection, removeSection, updateSection, briefToText } from "@/lib/brief-text";
+import { addCustomSection, removeSection, updateSection, briefToText, formatDate } from "@/lib/brief-text";
 import { answerLink, replyLink, decodePayload, payloadFromInput, answersToReplies } from "@/lib/share";
 import type { AnswerPayload, ReplyPayload } from "@/lib/share";
 import { pullAccountData, pushAccountData, mergeOverrides, mergeRequests, isDemoAccount } from "@/lib/account";
@@ -318,7 +318,7 @@ function Tool({ auto }: { auto: boolean }) {
       finTitle,
       fin,
       new Date(),
-      approved && approval ? new Date(approval.at).toLocaleDateString() : null,
+      approved && approval ? new Date(approval.at) : null,
     );
   function downloadFin() {
     const u = URL.createObjectURL(new Blob([finText()], { type: "text/plain" }));
@@ -1031,7 +1031,7 @@ function Tool({ auto }: { auto: boolean }) {
                         placeholder="Brief title"
                       />
                       {approval && approved && (
-                        <p className="stamp">Approved by the client on {new Date(approval.at).toLocaleDateString()}</p>
+                        <p className="stamp">Approved by the client on {formatDate(new Date(approval.at))}</p>
                       )}
                       {approval && !approved && (
                         <p className="stamp changed">
