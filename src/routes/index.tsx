@@ -285,6 +285,16 @@ function Tool({ auto }: { auto: boolean }) {
     saveHist(h);
     setHist(h);
   }
+  // One click from a cold page to a finished brief, for anyone evaluating it.
+  function runExample() {
+    const t = EXAMPLE;
+    setText(t);
+    run(t, () => {
+      setFin(finalFor(t, []));
+      setEditFin(false);
+      setTab("final");
+    });
+  }
   function addSection() {
     const next = addCustomSection(fin ?? []);
     focusSec.current = next.length - 1;
@@ -301,7 +311,15 @@ function Tool({ auto }: { auto: boolean }) {
     setEditFin(false);
   }
   const finTitle = (ftitle ?? "").trim() || name.trim() || suggestTitle(source);
-  const finText = () => briefToText(finTitle, fin);
+  const approved = !!approval && approval.sig === JSON.stringify(fin);
+  const editing = editFin && !approved;
+  const finText = () =>
+    briefToText(
+      finTitle,
+      fin,
+      new Date(),
+      approved && approval ? new Date(approval.at).toLocaleDateString() : null,
+    );
   function downloadFin() {
     const u = URL.createObjectURL(new Blob([finText()], { type: "text/plain" }));
     const l = document.createElement("a");
@@ -535,6 +553,9 @@ function Tool({ auto }: { auto: boolean }) {
             <button className="go" onClick={() => run()} disabled={busy}>
               {busy ? "Reading..." : <TextRoll>Analyse</TextRoll>}
             </button>
+            <button className="link" onClick={runExample} disabled={busy}>
+              Load an example brief
+            </button>
             {text && (
               <button
                 className="link"
@@ -554,6 +575,12 @@ function Tool({ auto }: { auto: boolean }) {
         </section>
         {analysis && !busy && (
           <section className="results" ref={out} key={runId}>
+            {text.trim() !== source.trim() && (
+              <p className="staleNote" role="status">
+                These results are for the message you analysed. The box above holds a newer draft that has not been
+                analysed, so nothing below reflects it yet.
+              </p>
+            )}
             <div className="nums" role="status">
               <div className="n confirmed">
                 <b>
@@ -1003,9 +1030,17 @@ function Tool({ auto }: { auto: boolean }) {
                         onChange={(e) => setFtitle(e.target.value)}
                         placeholder="Brief title"
                       />
+                      {approval && approved && (
+                        <p className="stamp">Approved by the client on {new Date(approval.at).toLocaleDateString()}</p>
+                      )}
+                      {approval && !approved && (
+                        <p className="stamp changed">
+                          This brief changed after it was approved. Approve it again to re-stamp it.
+                        </p>
+                      )}
                       {fin.map((b, i) => (
                         <section className={"fs" + (b.custom ? " fsc" : "")} key={i}>
-                          {editFin && b.custom ? (
+                          {editing && b.custom ? (
                             <input
                               className="fsh"
                               aria-label={"Section title " + (i + 1)}
@@ -1023,7 +1058,7 @@ function Tool({ auto }: { auto: boolean }) {
                           ) : (
                             <h3>{b.area}</h3>
                           )}
-                          {editFin ? (
+                          {editing ? (
                             <textarea
                               aria-label={"Edit " + (b.area || "section " + (i + 1))}
                               rows={Math.max(3, b.text.split("\n").length + 1)}
@@ -1048,7 +1083,7 @@ function Tool({ auto }: { auto: boolean }) {
                           ) : (
                             <p className="tbc">To be confirmed</p>
                           )}
-                          {editFin && b.custom && (
+                          {editing && b.custom && (
                             <div className="row act noprint">
                               <button className="link" onClick={() => setFin(removeSection(fin, i))}>
                                 Remove this section
@@ -1057,9 +1092,11 @@ function Tool({ auto }: { auto: boolean }) {
                           )}
                         </section>
                       ))}
-                      <button className="fsadd noprint" type="button" onClick={addSection}>
-                        <span aria-hidden="true">+</span> Add a custom section
-                      </button>
+                      {!approved && (
+                        <button className="fsadd noprint" type="button" onClick={addSection}>
+                          <span aria-hidden="true">+</span> Add a custom section
+                        </button>
+                      )}
                       <div className="row act noprint">
                         <button className="go" onClick={downloadFin}>
                           Download .txt
@@ -1070,9 +1107,33 @@ function Tool({ auto }: { auto: boolean }) {
                         <button className="link" onClick={() => copy(finText(), () => flash("f"))}>
                           {copied === "f" ? "Copied" : "Copy"}
                         </button>
-                        <button className="link" onClick={() => setEditFin(!editFin)}>
-                          {editFin ? "Done editing" : "Edit the brief"}
-                        </button>
+                        {!approved && (
+                          <button className="link" onClick={() => setEditFin(!editFin)}>
+                            {editFin ? "Done editing" : "Edit the brief"}
+                          </button>
+                        )}
+                        {!approved && (
+                          <button
+                            className="link"
+                            onClick={() => {
+                              setApproval({ at: new Date().toISOString(), sig: JSON.stringify(fin) });
+                              setEditFin(false);
+                            }}
+                          >
+                            Client approved
+                          </button>
+                        )}
+                        {approved && (
+                          <button
+                            className="link"
+                            onClick={() => {
+                              setApproval(null);
+                              setEditFin(false);
+                            }}
+                          >
+                            Withdraw approval
+                          </button>
+                        )}
                         <button
                           className="link"
                           onClick={() => {
@@ -1829,6 +1890,9 @@ footer{opacity:.6;font-size:11px}
 .fsadd span{font-size:19px;line-height:1;margin-right:5px}
 .fsadd:hover{border-color:#FFB401;color:var(--ink);background:#FFB40114}
 .fsadd:focus-visible{outline:2px solid #FFB401;outline-offset:3px}
+.stamp{display:inline-block;margin:2px 0 18px;padding:9px 14px;border:2px solid var(--moss);color:var(--moss);font-size:15px;font-weight:700;transform:rotate(-1deg)}
+.stamp.changed{border-color:#8A5E00;color:#8A5E00}
+.staleNote{margin:0 0 20px;padding:11px 14px;border-left:4px solid #FFB401;background:#FFB4011a;font-size:16px;font-weight:600;line-height:1.4}
 @media print{body *{visibility:hidden}#fdoc,#fdoc *{visibility:visible}#fdoc{position:absolute;left:0;top:0;width:100%;border:0;background:#fff;padding:0}.noprint{display:none!important}}
 .notes li,.notes li q,.notes li blockquote,.notes li p{font-size:19px;font-weight:600;line-height:1.4;color:var(--ink)}
 .notes li .tag,.notes li .tagline{font-weight:700}
