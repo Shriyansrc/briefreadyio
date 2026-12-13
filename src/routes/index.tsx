@@ -3,12 +3,25 @@ import { createFileRoute } from "@tanstack/react-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
-import { sharpenQuestions } from "@/lib/analyse.functions";
+import { sharpenQuestions, fillSection } from "@/lib/analyse.functions";
 import { AccountControl } from "@/components/auth-provider";
 import {
-  analyse, analyseWithOverrides, questionsFor, briefFor, deliverablesFor, extractFor, finalFor, suggestTitle,
-  EXAMPLE, SAMPLES, loadOverrides, saveOverrides, pointKey, EMPTY_OVERRIDES,
+  analyse,
+  analyseWithOverrides,
+  questionsFor,
+  briefFor,
+  deliverablesFor,
+  extractFor,
+  finalFor,
+  suggestTitle,
+  EXAMPLE,
+  SAMPLES,
+  loadOverrides,
+  saveOverrides,
+  pointKey,
+  EMPTY_OVERRIDES,
 } from "@/lib/analysis";
+import { addCustomSection, removeSection, updateSection, briefToText, formatDate, factsFor } from "@/lib/brief-text";
 import { answerLink, replyLink, decodePayload, payloadFromInput, answersToReplies } from "@/lib/share";
 import type { AnswerPayload, ReplyPayload } from "@/lib/share";
 import { pullAccountData, pushAccountData, mergeOverrides, mergeRequests, isDemoAccount } from "@/lib/account";
@@ -165,6 +178,9 @@ function Tool({ auto }: { auto: boolean }) {
   const [draft, setDraft] = useState("");
   const [fin, setFin] = useState<FinSec[] | null>(null);
   const [editFin, setEditFin] = useState(false);
+  // What the client signed off: the date, and a fingerprint of the brief as it
+  // stood, so an edit after approval is visible instead of silently passed off.
+  const [approval, setApproval] = useState<{ at: string; sig: string } | null>(null);
   const [sid, setSid] = useState(0);
   const [hist, setHist] = useState<any[]>([]);
   const [ov, setOv] = useState<Overrides>(EMPTY_OVERRIDES);
@@ -176,6 +192,8 @@ function Tool({ auto }: { auto: boolean }) {
   const [acct, setAcct] = useState<string | null>(null);
   const [demoSession, setDemoSession] = useState(false);
   const briefGen = useRef<{ area: string; text: string }[]>([]);
+  // Index of the section that should take focus after "Add a custom section".
+  const focusSec = useRef<number | null>(null);
   const nid = useRef(1);
   useEffect(() => {
     setHist(loadHist());
@@ -193,12 +211,19 @@ function Tool({ auto }: { auto: boolean }) {
       const b = Array.isArray(s.brief) && s.brief.length ? s.brief : briefFor(a);
       setBrief(b);
       briefGen.current = Array.isArray(s.briefGen) && s.briefGen.length ? s.briefGen : briefFor(a);
-      setQs(Array.isArray(s.qs) ? s.qs : questionsFor(a).slice(0, 8).map((q) => ({ ...q, id: nid.current++ })));
+      setQs(
+        Array.isArray(s.qs)
+          ? s.qs
+          : questionsFor(a)
+              .slice(0, 8)
+              .map((q) => ({ ...q, id: nid.current++ })),
+      );
       setDl(Array.isArray(s.dl) ? s.dl : deliverablesFor(s.source, a).map((d) => ({ ...d, id: nid.current++ })));
       setDone(s.done && typeof s.done === "object" ? s.done : {});
       setReplies(Array.isArray(s.replies) ? s.replies : []);
       setFin(Array.isArray(s.fin) ? s.fin : null);
       setFtitle(typeof s.ftitle === "string" ? s.ftitle : null);
+      setApproval(s.approval && typeof s.approval.at === "string" ? s.approval : null);
       setName(typeof s.name === "string" ? s.name : "");
       setSid(typeof s.sid === "number" ? s.sid : Date.now());
       setTab(s.tab && typeof s.tab === "string" ? s.tab : "review");
@@ -207,8 +232,23 @@ function Tool({ auto }: { auto: boolean }) {
   }, []);
   useEffect(() => {
     if (!hydrated || !source) return;
-    saveSession({ text, source, name, qs, dl, done, replies, fin, ftitle, tab, sid, brief, briefGen: briefGen.current });
-  }, [hydrated, text, source, name, qs, dl, done, replies, fin, ftitle, tab, sid, brief]);
+    saveSession({
+      text,
+      source,
+      name,
+      qs,
+      dl,
+      done,
+      replies,
+      fin,
+      ftitle,
+      tab,
+      sid,
+      brief,
+      briefGen: briefGen.current,
+      approval,
+    });
+  }, [hydrated, text, source, name, qs, dl, done, replies, fin, ftitle, tab, sid, brief, approval]);
   // A signed-in account carries the saved requests and the remembered corrections,
   // so they follow the person to another browser. Signed out, nothing changes.
   useEffect(() => {
@@ -246,12 +286,22 @@ function Tool({ auto }: { auto: boolean }) {
   }, [acct, demoSession, hist, ov]);
   useEffect(() => {
     if (!sid || !analysis) return;
-    const rec = { id: sid, ts: Date.now(), name, text: source, qs: qs.map((q) => q.text), replies, fin, ftitle };
+    const rec = {
+      id: sid,
+      ts: Date.now(),
+      name,
+      text: source,
+      qs: qs.map((q) => q.text),
+      replies,
+      fin,
+      ftitle,
+      approval,
+    };
     const sameText = (x: any) => (x.text || "").trim() === (rec.text || "").trim();
     const h = [rec, ...loadHist().filter((x: any) => x.id !== sid && !sameText(x))];
     saveHist(h);
     setHist(h.slice(0, 12));
-  }, [qs, replies, fin, name, sid, ftitle]); // eslint-disable-line
+  }, [qs, replies, fin, name, sid, ftitle, approval]); // eslint-disable-line
   function restore(h: any) {
     const a = analyseWithOverrides(h.text, ov);
     setText(h.text);
@@ -268,6 +318,7 @@ function Tool({ auto }: { auto: boolean }) {
     setReplies(h.replies || []);
     setFin(h.fin || null);
     setFtitle(h.ftitle ?? null);
+    setApproval(h.approval && typeof h.approval.at === "string" ? h.approval : null);
     setSid(h.id);
     setTab("review");
     setRunId((r) => r + 1);
@@ -277,18 +328,73 @@ function Tool({ auto }: { auto: boolean }) {
     saveHist(h);
     setHist(h);
   }
+  // One click from a cold page to a finished brief, for anyone evaluating it.
+  function runExample() {
+    const t = EXAMPLE;
+    setText(t);
+    run(t, () => {
+      setFin(finalFor(t, []));
+      setEditFin(false);
+      setTab("final");
+    });
+  }
+  function addSection() {
+    const next = addCustomSection(fin ?? []);
+    focusSec.current = next.length - 1;
+    setFin(next);
+    setEditFin(true);
+    void fillInto(next, next.length - 1);
+  }
+  // The section fills itself when it is added. One AI call per section: the reply
+  // is kept by title and facts, so the same section is never asked twice.
+  const filled = useRef<Record<string, string>>({});
+  const [fillIdx, setFillIdx] = useState<number | null>(null);
+  const [fillErr, setFillErr] = useState("");
+  const fillFn = useServerFn(fillSection);
+  async function fillInto(list: FinSec[], i: number) {
+    const sec = list[i];
+    if (!sec) return;
+    const title = (sec.area || "").trim() || "Custom section";
+    const facts = factsFor(list, i);
+    if (!facts) {
+      setFillErr("There is nothing established in this brief yet for the section to use.");
+      return;
+    }
+    const key = title + "|" + facts.length + "|" + facts.slice(0, 40);
+    const had = filled.current[key];
+    if (had) {
+      setFin((prev) => updateSection(prev && prev.length === list.length ? prev : list, i, { text: had }));
+      return;
+    }
+    setFillIdx(i);
+    setFillErr("");
+    try {
+      const r = await fillFn({ data: { title, facts } });
+      const t = r?.result?.text;
+      if (t) {
+        filled.current[key] = t;
+        setFin((prev) => updateSection(prev && prev.length === list.length ? prev : list, i, { text: t }));
+      } else {
+        setFillErr(r?.error || "The AI could not fill this section right now.");
+      }
+    } catch {
+      setFillErr("The AI could not fill this section right now.");
+    }
+    setFillIdx(null);
+  }
   function addReply() {
     if (!draft.trim()) return;
     const n = [...replies, draft.trim()];
     setReplies(n);
     setDraft("");
     setFin(finalFor(source, n));
+    setApproval(null);
     setEditFin(false);
   }
   const finTitle = (ftitle ?? "").trim() || name.trim() || suggestTitle(source);
-  const finText = () =>
-    `PROJECT BRIEF - ${finTitle}\n${new Date().toLocaleDateString()}\n\n` +
-    (fin ?? []).map((b) => `${b.area.toUpperCase()}\n${b.text.trim() || "To be confirmed"}`).join("\n\n");
+  const approved = !!approval && approval.sig === JSON.stringify(fin);
+  const editing = editFin && !approved;
+  const finText = () => briefToText(finTitle, fin, new Date(), approved && approval ? new Date(approval.at) : null);
   function downloadFin() {
     const u = URL.createObjectURL(new Blob([finText()], { type: "text/plain" }));
     const l = document.createElement("a");
@@ -316,7 +422,7 @@ function Tool({ auto }: { auto: boolean }) {
       .map((d) => `[${done[d.id] ? "x" : " "}] ${d.label}${d.ok ? "" : " (To be confirmed)"}`)
       .join("\n") +
     "\n\nAgree this list with the client before starting.";
-  function run(t = text) {
+  function run(t = text, then?: () => void) {
     if (t.trim().length < 15) {
       setHint("Paste a longer message first.");
       return;
@@ -335,6 +441,7 @@ function Tool({ auto }: { auto: boolean }) {
       setReplies([]);
       setFin(null);
       setFtitle(null);
+      setApproval(null);
       setEditFin(false);
       setSid(Date.now());
       setQs(
@@ -347,6 +454,7 @@ function Tool({ auto }: { auto: boolean }) {
       setTab("review");
       setRunId((x) => x + 1);
       setTimeout(() => out.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+      then?.();
     }, 600);
   }
   // One path for every correction: save it, re-run the analysis, refresh what depends on it.
@@ -366,7 +474,12 @@ function Tool({ auto }: { auto: boolean }) {
     briefGen.current = fresh;
     setQs((cur) => {
       const mine = cur.filter((q) => q.area === "Added" && q.text.trim());
-      return [...questionsFor(a).slice(0, 8).map((q) => ({ ...q, id: nid.current++ })), ...mine];
+      return [
+        ...questionsFor(a)
+          .slice(0, 8)
+          .map((q) => ({ ...q, id: nid.current++ })),
+        ...mine,
+      ];
     });
     setDl((cur) => {
       const fresh2 = deliverablesFor(source, a);
@@ -421,7 +534,10 @@ function Tool({ auto }: { auto: boolean }) {
     setReplies(all);
     setFin(finalFor(source, all));
     setReplyIn("");
-    setImported(got.length + (got.length === 1 ? " answer added from the client's link." : " answers added from the client's link."));
+    setImported(
+      got.length +
+        (got.length === 1 ? " answer added from the client's link." : " answers added from the client's link."),
+    );
     setTab("final");
   }
   const flash = (k: string) => {
@@ -520,6 +636,9 @@ function Tool({ auto }: { auto: boolean }) {
             <button className="go" onClick={() => run()} disabled={busy}>
               {busy ? "Reading..." : <TextRoll>Analyse</TextRoll>}
             </button>
+            <button className="link" onClick={runExample} disabled={busy}>
+              Load an example brief
+            </button>
             {text && (
               <button
                 className="link"
@@ -539,6 +658,12 @@ function Tool({ auto }: { auto: boolean }) {
         </section>
         {analysis && !busy && (
           <section className="results" ref={out} key={runId}>
+            {text.trim() !== source.trim() && (
+              <p className="staleNote" role="status">
+                These results are for the message you analysed. The box above holds a newer draft that has not been
+                analysed, so nothing below reflects it yet.
+              </p>
+            )}
             <div className="nums" role="status">
               <div className="n confirmed">
                 <b>
@@ -661,7 +786,12 @@ function Tool({ auto }: { auto: boolean }) {
                           placeholder="Add a vague word it missed, e.g. snazzy"
                           aria-label="Add a vague word"
                         />
-                        <button className="link" type="button" onClick={addVagueWord} disabled={newVague.trim().length < 2}>
+                        <button
+                          className="link"
+                          type="button"
+                          onClick={addVagueWord}
+                          disabled={newVague.trim().length < 2}
+                        >
                           Add vague word
                         </button>
                         {(Object.keys(ov.labels).length > 0 || ov.vague.length > 0) && (
@@ -675,7 +805,9 @@ function Tool({ auto }: { auto: boolean }) {
                         {acct && demoSession
                           ? "Signed in as the demo account. This is a sample session: your requests and corrections stay in this browser and are not saved to the account."
                           : acct
-                            ? "Signed in as " + acct + ". Your corrections and past requests are saved to this account, so they follow you to another browser."
+                            ? "Signed in as " +
+                              acct +
+                              ". Your corrections and past requests are saved to this account, so they follow you to another browser."
                             : "Saved in this browser. Sign in from the header to keep them with your account instead."}
                       </p>
                     </div>
@@ -736,7 +868,7 @@ function Tool({ auto }: { auto: boolean }) {
                       </label>
                       <textarea
                         id={"b" + i}
-                        rows={2}
+                        rows={Math.max(2, b.text.split("\n").length + 1)}
                         value={b.text}
                         placeholder="To be confirmed"
                         onChange={(e) => setBrief(brief.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
@@ -905,6 +1037,7 @@ function Tool({ auto }: { auto: boolean }) {
                             const n = replies.filter((_, j) => j !== i);
                             setReplies(n);
                             setFin(finalFor(source, n));
+                            setApproval(null);
                           }}
                         >
                           Remove
@@ -987,18 +1120,41 @@ function Tool({ auto }: { auto: boolean }) {
                         onChange={(e) => setFtitle(e.target.value)}
                         placeholder="Brief title"
                       />
+                      {approval && approved && (
+                        <p className="stamp">Approved by the client on {formatDate(new Date(approval.at))}</p>
+                      )}
+                      {approval && !approved && (
+                        <p className="stamp changed">
+                          This brief changed after it was approved. Approve it again to re-stamp it.
+                        </p>
+                      )}
                       {fin.map((b, i) => (
-                        <section className="fs" key={b.area + i}>
-                          <h3>{b.area}</h3>
-                          {editFin ? (
+                        <section className={"fs" + (b.custom ? " fsc" : "")} key={i}>
+                          {editing && b.custom ? (
+                            <input
+                              className="fsh"
+                              aria-label={"Section title " + (i + 1)}
+                              value={b.area}
+                              placeholder="Section title"
+                              ref={(el) => {
+                                if (el && focusSec.current === i) {
+                                  focusSec.current = null;
+                                  el.focus();
+                                  el.select();
+                                }
+                              }}
+                              onChange={(e) => setFin(updateSection(fin, i, { area: e.target.value }))}
+                            />
+                          ) : (
+                            <h3>{b.area}</h3>
+                          )}
+                          {editing ? (
                             <textarea
-                              aria-label={"Edit " + b.area}
+                              aria-label={"Edit " + (b.area || "section " + (i + 1))}
                               rows={Math.max(3, b.text.split("\n").length + 1)}
                               value={b.text}
                               placeholder="To be confirmed"
-                              onChange={(e) =>
-                                setFin(fin.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))
-                              }
+                              onChange={(e) => setFin(updateSection(fin, i, { text: e.target.value }))}
                             />
                           ) : b.text.trim() ? (
                             <ul>
@@ -1017,8 +1173,24 @@ function Tool({ auto }: { auto: boolean }) {
                           ) : (
                             <p className="tbc">To be confirmed</p>
                           )}
+                          {editing && b.custom && (
+                            <div className="row act noprint">
+                              <button className="link" onClick={() => setFin(removeSection(fin, i))}>
+                                Remove this section
+                              </button>
+                            </div>
+                          )}
+                          {editing && b.custom && fillIdx === i && (
+                            <p className="hint">Filling this section from the brief...</p>
+                          )}
+                          {editing && b.custom && fillErr && fillIdx === null && <p className="hint">{fillErr}</p>}
                         </section>
                       ))}
+                      {!approved && (
+                        <button className="fsadd noprint" type="button" onClick={addSection}>
+                          <span aria-hidden="true">+</span> Add a custom section
+                        </button>
+                      )}
                       <div className="row act noprint">
                         <button className="go" onClick={downloadFin}>
                           Download .txt
@@ -1029,9 +1201,33 @@ function Tool({ auto }: { auto: boolean }) {
                         <button className="link" onClick={() => copy(finText(), () => flash("f"))}>
                           {copied === "f" ? "Copied" : "Copy"}
                         </button>
-                        <button className="link" onClick={() => setEditFin(!editFin)}>
-                          {editFin ? "Done editing" : "Edit the brief"}
-                        </button>
+                        {!approved && (
+                          <button className="link" onClick={() => setEditFin(!editFin)}>
+                            {editFin ? "Done editing" : "Edit the brief"}
+                          </button>
+                        )}
+                        {!approved && (
+                          <button
+                            className="link"
+                            onClick={() => {
+                              setApproval({ at: new Date().toISOString(), sig: JSON.stringify(fin) });
+                              setEditFin(false);
+                            }}
+                          >
+                            Client approved
+                          </button>
+                        )}
+                        {approved && (
+                          <button
+                            className="link"
+                            onClick={() => {
+                              setApproval(null);
+                              setEditFin(false);
+                            }}
+                          >
+                            Withdraw approval
+                          </button>
+                        )}
                         <button
                           className="link"
                           onClick={() => {
@@ -1493,12 +1689,7 @@ function AnswerPage({ mode, payload }: { mode: "answer" | "reply"; payload: stri
             <button
               className="link"
               type="button"
-              onClick={() =>
-                copy(
-                  ask.q.map((q, i) => (i + 1) + ". " + q + "\n" + (answers[i] || "")).join("\n\n"),
-                  done,
-                )
-              }
+              onClick={() => copy(ask.q.map((q, i) => i + 1 + ". " + q + "\n" + (answers[i] || "")).join("\n\n"), done)}
             >
               Copy as plain text
             </button>
@@ -1585,7 +1776,7 @@ const CSS = `
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55}
 .wrap{max-width:780px;margin:0 auto;padding:0 22px}
-.top{max-width:780px;margin:0 auto;padding:14px 22px;display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);gap:12px}
+.top{max-width:780px;margin:0 auto;padding:14px 22px;display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);gap:12px;background:var(--paper)}
 .logo{font-family:var(--head);font-size:17px;letter-spacing:-.02em}
 .tagline{font-size:13px;opacity:.6}
 h1{font-family:var(--head);font-weight:400;font-size:clamp(30px,5vw,46px);line-height:1.05;letter-spacing:-.025em;margin:48px 0 14px}
@@ -1776,6 +1967,16 @@ footer{opacity:.6;font-size:11px}
 .fs ul{margin:0;padding-left:20px}.fs li{margin:0 0 7px;font-size:18px;font-weight:600;line-height:1.45}
 .fs .tbc,.fs li.tbc{color:var(--terra)}
 .fs textarea{width:100%;font:inherit;font-size:18px;font-weight:600;line-height:1.45;color:var(--ink);background:transparent;border:1px dashed var(--line);padding:8px;outline:none}
+.fsc{border-top:1px dashed #BDB8A8}
+.fsh{display:block;width:100%;font-family:var(--head);font-weight:400;font-size:22px;letter-spacing:-.01em;margin:0 0 8px;padding:2px 0;background:transparent;border:0;border-bottom:1px dashed var(--line);color:var(--ink);border-radius:0;outline:none}
+.fsh:hover{border-bottom-color:#FFB401}.fsh:focus{border-bottom:1px solid #FFB401}
+.fsadd{display:block;width:100%;margin:18px 0 0;padding:15px 16px;border:1.5px dashed #BDB8A8;background:transparent;color:#6F6E68;font:inherit;font-size:16px;font-weight:600;text-align:center;cursor:pointer;border-radius:0}
+.fsadd span{font-size:19px;line-height:1;margin-right:5px}
+.fsadd:hover{border-color:#FFB401;color:var(--ink);background:#FFB40114}
+.fsadd:focus-visible{outline:2px solid #FFB401;outline-offset:3px}
+.stamp{display:inline-block;margin:2px 0 18px;padding:9px 14px;border:2px solid var(--moss);color:var(--moss);font-size:15px;font-weight:700;transform:rotate(-1deg)}
+.stamp.changed{border-color:#8A5E00;color:#8A5E00}
+.staleNote{margin:0 0 20px;padding:11px 14px;border-left:4px solid #FFB401;background:#FFB4011a;font-size:16px;font-weight:600;line-height:1.4}
 @media print{body *{visibility:hidden}#fdoc,#fdoc *{visibility:visible}#fdoc{position:absolute;left:0;top:0;width:100%;border:0;background:#fff;padding:0}.noprint{display:none!important}}
 .notes li,.notes li q,.notes li blockquote,.notes li p{font-size:19px;font-weight:600;line-height:1.4;color:var(--ink)}
 .notes li .tag,.notes li .tagline{font-weight:700}
@@ -1844,6 +2045,7 @@ footer{opacity:.6;font-size:11px}
   .tabs button{font-size:15px;padding:4px 0 7px}
   .scene{display:none}
   .fdoc{padding:22px 16px}
+  .fsadd{font-size:15px;padding:13px 10px}
   .notes li{padding:14px 0;grid-template-columns:1fr}
   .lbl{grid-column:1}
   .sharebox{padding:14px 14px}
