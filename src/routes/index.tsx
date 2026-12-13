@@ -1818,12 +1818,7 @@ h1,h2,.logo,.n b,.qn,.bignum{font-family:var(--head);font-stretch:125%;font-weig
 .top nav{gap:28px;font-size:12px}
 .top nav button{font:inherit;letter-spacing:inherit;text-transform:inherit;background:none;border:0;padding:0;color:var(--ink);opacity:.7;cursor:pointer}
 .top nav button:hover,.top nav button.cur{opacity:1}
-.scene{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;
-  /* The cubes are decoration. They stay in the outer margins so they never sit
-     behind anything readable or tappable: the content column is capped at
-     1240px, so everything inside that width is masked out. */
-  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(50% - 660px),transparent calc(50% - 620px),transparent calc(50% + 620px),#000 calc(50% + 660px),#000 100%);
-  mask-image:linear-gradient(90deg,#000 0,#000 calc(50% - 660px),transparent calc(50% - 620px),transparent calc(50% + 620px),#000 calc(50% + 660px),#000 100%)}
+.scene{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
 .cwrap{position:absolute;perspective:700px}
 .mover{width:100%;height:100%;will-change:transform}
 .cube{position:relative;width:var(--s);height:var(--s);transform-style:preserve-3d;animation:spin linear infinite}
