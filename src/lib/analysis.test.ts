@@ -48,7 +48,9 @@ describe("Hinglish and Hindi", () => {
     expect(budget?.status).toBe("Confirmed");
 
     const vague = analyse("Paisa kam hai, jaldi chahiye.");
-    const asked = questionsFor(vague).map((q) => q.text.toLowerCase()).join(" ");
+    const asked = questionsFor(vague)
+      .map((q) => q.text.toLowerCase())
+      .join(" ");
     expect(asked).toContain("budget");
   });
 
@@ -118,7 +120,14 @@ describe("client answer links", () => {
     expect(back.t).toBe("Bakery site");
     expect(back.q).toHaveLength(2);
     expect(payloadFromInput("https://briefreadyio.lovable.app/#/answer/" + code)).toBe(code);
-    const replies = answersToReplies({ v: 1, t: "x", a: [{ q: "Budget?", a: "40,000 rupees" }, { q: "Date?", a: "  " }] });
+    const replies = answersToReplies({
+      v: 1,
+      t: "x",
+      a: [
+        { q: "Budget?", a: "40,000 rupees" },
+        { q: "Date?", a: "  " },
+      ],
+    });
     expect(replies).toEqual(["40,000 rupees"]);
   });
 
@@ -185,5 +194,29 @@ describe("a messy client message", () => {
     const timeline = good.find((f) => f.area === "Budget and exact timeline")!.text;
     expect(timeline).toContain("Budget: around 25k");
     expect(timeline).toContain("Deadline: As soon as possible");
+  });
+});
+
+describe("plain English in the brief", () => {
+  const text = finalFor(DENTAL, [DENTAL_ANSWER])
+    .map((f) => f.text)
+    .join("\n");
+
+  it("does not print an approval line when the message names nobody", () => {
+    expect(text).not.toContain("Final approval: The client.");
+    expect(text).not.toContain("Final approval");
+  });
+
+  it("says the client once in a sentence, then they, their or them", () => {
+    expect(text).toContain("patients keep calling them on WhatsApp to ask the same questions.");
+    expect(text).toContain("The client also wants online appointment booking, their Google reviews");
+    expect(text).not.toContain("the client's old one looks very outdated and patients keep calling the client");
+  });
+
+  it("still writes the approver down when a role is given", () => {
+    const named = finalFor("We need a website. The owner will approve the final design.", [])
+      .map((f) => f.text)
+      .join("\n");
+    expect(named).toContain("Final approval: the owner.");
   });
 });
