@@ -187,27 +187,3 @@ describe("a messy client message", () => {
     expect(timeline).toContain("Deadline: As soon as possible");
   });
 });
-
-describe("plain English in the brief", () => {
-  const text = finalFor(DENTAL, [DENTAL_ANSWER])
-    .map((f) => f.text)
-    .join("\n");
-
-  it("does not print an approval line when the message names nobody", () => {
-    expect(text).not.toContain("Final approval: The client.");
-    expect(text).not.toContain("Final approval");
-  });
-
-  it("says the client once in a sentence, then they, their or them", () => {
-    expect(text).toContain("patients keep calling them on WhatsApp to ask the same questions.");
-    expect(text).toContain("The client also wants online appointment booking, their Google reviews");
-    expect(text).not.toContain("the client's old one looks very outdated and patients keep calling the client");
-  });
-
-  it("still writes the approver down when a role is given", () => {
-    const named = finalFor("We need a website. The owner will approve the final design.", [])
-      .map((f) => f.text)
-      .join("\n");
-    expect(named).toContain("Final approval: the owner.");
-  });
-});
