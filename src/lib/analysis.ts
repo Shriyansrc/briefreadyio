@@ -648,6 +648,44 @@ const VERB_S: Record<string, string> = {
   make: "makes",
   own: "owns",
 };
+const VERB_BASE: Record<string, string> = {
+  wants: "want",
+  needs: "need",
+  has: "have",
+  is: "are",
+  does: "do",
+  offers: "offer",
+  runs: "run",
+  owns: "own",
+  sells: "sell",
+  plans: "plan",
+  opens: "open",
+  launches: "launch",
+  makes: "make",
+  likes: "like",
+  keeps: "keep",
+  gets: "get",
+  looks: "look",
+  provides: "provide",
+};
+const AUX_AFTER_CLIENT = /^(?:will|would|can|could|should|may|might|must|also|only|just|really|still|now|then)$/i;
+/**
+ * "The client wants a new website, the client's old one is outdated and patients
+ * keep calling the client" says the same thing three times. After the first
+ * mention in a sentence, the client becomes they, their or them.
+ */
+function oneClient(t: string): string {
+  let seen = 0;
+  return t.replace(/\b(the client)(?:('s)|(\u2019s))?(?:(\s+)([A-Za-z]+))?/gi, (m, base, s1, s2, sp, word) => {
+    seen++;
+    if (seen === 1) return m;
+    if (s1 || s2) return "their" + (sp || "") + (word || "");
+    const w = (word || "").toLowerCase();
+    if (sp && VERB_BASE[w]) return "they " + VERB_BASE[w];
+    if (sp && AUX_AFTER_CLIENT.test(word || "")) return "they " + word;
+    return "them" + (sp || "") + (word || "");
+  });
+}
 function third(t: string) {
   let r = t
     .replace(/\bwe're\b/gi, "the client is")
@@ -658,13 +696,14 @@ function third(t: string) {
     .replace(/\bthey\b/gi, "users")
     .replace(/\bmy\b/gi, "the client's");
   r = r.replace(
-    /\bthe client (?:(?:will|would|can) )?(run|want|need|have|are|do|like|sell|offer|provide|plan|open|launch|make|own)\b/gi,
+    /\bthe client (?:(?:will|would|can) )?(?:(?:also|just|really|only|still) )?(run|want|need|have|are|do|like|sell|offer|provide|plan|open|launch|make|own)\b/gi,
     (m, v) => m.replace(new RegExp(v + "$", "i"), VERB_S[v.toLowerCase()] || v),
   );
   r = r.replace(
     /(the client (?:runs|has|is|wants|needs|owns|sells|offers)\b[^.]*?) and (want|need|have|plan|offer|sell|open|own)\b/i,
     (m, a, v) => a + " and " + (VERB_S[v.toLowerCase()] || v),
   );
+  r = oneClient(r);
   return cap(r.trim().replace(/[.!?]+$/, "")) + ".";
 }
 const PROBLEM_CLAUSE =
@@ -877,7 +916,10 @@ export function finalFor(req: string, replies: string[]): FinSec[] {
         s.match(/,\s*([A-Z][a-z]+),/) ||
         s.match(/\b(?:is|by)\s+([A-Z][a-z]+)\b/);
       const role = s.match(/\b(founder|owner|manager|director|ceo|head|partner|chef)\b/i);
-      F.approver = (nm ? nm[1] : "The client") + (role ? " (" + role[1].toLowerCase() + ")" : "");
+      // "I will approve the final design" names nobody, so there is no one to
+      // write down. Better to leave the line out than to print "The client."
+      if (nm) F.approver = nm[1] + (role ? " (" + role[1].toLowerCase() + ")" : "");
+      else if (role) F.approver = "the " + role[1].toLowerCase();
       claimed = true;
     }
     if (/\breach (?:me|us)|contact (?:me|us)|message (?:me|us)|call (?:me|us)|email (?:me|us)/i.test(s)) {
