@@ -13,6 +13,23 @@ export function removeSection(list: FinSec[], index: number): FinSec[] {
   return list.filter((_, i) => i !== index);
 }
 
+// Only what this brief has actually established goes to the AI: the other
+// sections, with the "To be confirmed" lines dropped, because a placeholder is
+// not a fact and must never come back as one.
+export function factsFor(list: FinSec[] | null, skip: number): string {
+  return (list ?? [])
+    .filter((_, i) => i !== skip)
+    .map((b) => {
+      const lines = b.text
+        .split("\n")
+        .map((l) => l.replace(/^\s*-\s*/, "").trim())
+        .filter((l) => l && !/^to be confirmed$/i.test(l));
+      return lines.length ? b.area.trim() + ": " + lines.join("; ") : "";
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
 export function updateSection(list: FinSec[], index: number, patch: Partial<FinSec>): FinSec[] {
   return list.map((x, i) => (i === index ? { ...x, ...patch } : x));
 }
