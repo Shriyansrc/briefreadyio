@@ -1242,15 +1242,15 @@ const HOME_MSG =
 // it starts (0 = at the window edge, 1 = at the content column) and f is its size as a
 // share of the margin, so it shrinks with the margin instead of being clipped away.
 const CUBES = [
-  { side: "l", xf: 0.5, f: 0.9, y: 6, sp: 0.35, c: "cy", d: 26, b: 0, m: 0 },
-  { side: "r", xf: 0.5, f: 0.62, y: 14, sp: 0.12, c: "cw", d: 40, b: 0, m: 0 },
-  { side: "l", xf: 0.28, f: 0.42, y: 28, sp: 0.5, c: "cy", d: 22, b: 0, m: 0 },
-  { side: "r", xf: 0.62, f: 0.34, y: 44, sp: 0.8, c: "ck", d: 34, b: 5, m: 1 },
-  { side: "l", xf: 0.6, f: 0.5, y: 52, sp: 0.3, c: "cy", d: 30, b: 0, m: 0 },
-  { side: "r", xf: 0.34, f: 0.28, y: 66, sp: 0.6, c: "cw", d: 24, b: 0, m: 0 },
-  { side: "l", xf: 0.44, f: 0.75, y: 78, sp: 1, c: "cw", d: 46, b: 7, m: 1 },
-  { side: "r", xf: 0.58, f: 0.3, y: 88, sp: 0.45, c: "ck", d: 28, b: 2, m: 1 },
-  { side: "l", xf: 0.22, f: 0.22, y: 96, sp: 0.7, c: "cy", d: 20, b: 3, m: 1 },
+  { side: "l", xf: 0.45, f: 0.9, y: 6, sp: 0.35, c: "cy", d: 26, b: 0, m: 0 },
+  { side: "r", xf: 0.45, f: 0.62, y: 14, sp: 0.12, c: "cw", d: 40, b: 0, m: 0 },
+  { side: "l", xf: 0.3, f: 0.42, y: 28, sp: 0.5, c: "cy", d: 22, b: 0, m: 0 },
+  { side: "r", xf: 0.34, f: 0.34, y: 44, sp: 0.8, c: "ck", d: 34, b: 5, m: 1 },
+  { side: "l", xf: 0.4, f: 0.5, y: 52, sp: 0.3, c: "cy", d: 30, b: 0, m: 0 },
+  { side: "r", xf: 0.26, f: 0.28, y: 66, sp: 0.6, c: "cw", d: 24, b: 0, m: 0 },
+  { side: "l", xf: 0.42, f: 0.75, y: 78, sp: 1, c: "cw", d: 46, b: 7, m: 1 },
+  { side: "r", xf: 0.3, f: 0.3, y: 88, sp: 0.45, c: "ck", d: 28, b: 2, m: 1 },
+  { side: "l", xf: 0.2, f: 0.22, y: 96, sp: 0.7, c: "cy", d: 20, b: 3, m: 1 },
 ];
 const FACES = [
   "rotateY(0deg) translateZ(calc(var(--e) / 2))",
@@ -1788,7 +1788,10 @@ h1,h2,.logo,.n b,.qn,.bignum{font-family:var(--head);font-stretch:125%;font-weig
      ever cut away. (A mask here used to blank the whole layer below about 1300px wide.) */
   --g:calc(max(0px,(100vw - 1240px) / 2) + clamp(20px,4vw,56px))}
 .cwrap{position:absolute;perspective:700px;
-  --e:clamp(18px,calc((var(--g) - 14px) * var(--f)),340px);
+  /* A spinning cube paints about 1.6 times its own box once the perspective projects
+     its far corners, so the box is capped at a 1.6th of the margin, less a small gap.
+     --f only sets how big one cube is relative to the others. */
+  --e:clamp(14px,min(calc((var(--g) - 26px) / 1.6),calc((var(--g) - 14px) * var(--f))),340px);
   width:var(--e);height:var(--e)}
 .mover{width:100%;height:100%;will-change:transform}
 .cube{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:spin linear infinite}
