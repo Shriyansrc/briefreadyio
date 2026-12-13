@@ -3,13 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
-import { sharpenQuestions } from "@/lib/analyse.functions";
+import { sharpenQuestions, fillSection } from "@/lib/analyse.functions";
 import { AccountControl } from "@/components/auth-provider";
 import {
   analyse, analyseWithOverrides, questionsFor, briefFor, deliverablesFor, extractFor, finalFor, suggestTitle,
   EXAMPLE, SAMPLES, loadOverrides, saveOverrides, pointKey, EMPTY_OVERRIDES,
 } from "@/lib/analysis";
-import { addCustomSection, removeSection, updateSection, briefToText, formatDate } from "@/lib/brief-text";
+import { addCustomSection, removeSection, updateSection, briefToText, formatDate, factsFor } from "@/lib/brief-text";
 import { answerLink, replyLink, decodePayload, payloadFromInput, answersToReplies } from "@/lib/share";
 import type { AnswerPayload, ReplyPayload } from "@/lib/share";
 import { pullAccountData, pushAccountData, mergeOverrides, mergeRequests, isDemoAccount } from "@/lib/account";
@@ -300,6 +300,44 @@ function Tool({ auto }: { auto: boolean }) {
     focusSec.current = next.length - 1;
     setFin(next);
     setEditFin(true);
+    void fillInto(next, next.length - 1);
+  }
+  // The section fills itself when it is added. One AI call per section: the reply
+  // is kept by title and facts, so the same section is never asked twice.
+  const filled = useRef<Record<string, string>>({});
+  const [fillIdx, setFillIdx] = useState<number | null>(null);
+  const [fillErr, setFillErr] = useState("");
+  const fillFn = useServerFn(fillSection);
+  async function fillInto(list: FinSec[], i: number) {
+    const sec = list[i];
+    if (!sec) return;
+    const title = (sec.area || "").trim() || "Custom section";
+    const facts = factsFor(list, i);
+    if (!facts) {
+      setFillErr("There is nothing established in this brief yet for the section to use.");
+      return;
+    }
+    const key = title + "|" + facts.length + "|" + facts.slice(0, 40);
+    const had = filled.current[key];
+    if (had) {
+      setFin((prev) => updateSection(prev && prev.length === list.length ? prev : list, i, { text: had }));
+      return;
+    }
+    setFillIdx(i);
+    setFillErr("");
+    try {
+      const r = await fillFn({ data: { title, facts } });
+      const t = r?.result?.text;
+      if (t) {
+        filled.current[key] = t;
+        setFin((prev) => updateSection(prev && prev.length === list.length ? prev : list, i, { text: t }));
+      } else {
+        setFillErr(r?.error || "The AI could not fill this section right now.");
+      }
+    } catch {
+      setFillErr("The AI could not fill this section right now.");
+    }
+    setFillIdx(null);
   }
   function addReply() {
     if (!draft.trim()) return;
@@ -1090,6 +1128,10 @@ function Tool({ auto }: { auto: boolean }) {
                               </button>
                             </div>
                           )}
+                          {editing && b.custom && fillIdx === i && (
+                            <p className="hint">Filling this section from the brief...</p>
+                          )}
+                          {editing && b.custom && fillErr && fillIdx === null && <p className="hint">{fillErr}</p>}
                         </section>
                       ))}
                       {!approved && (
@@ -1238,27 +1280,24 @@ const STEPS = [
 ];
 const HOME_MSG =
   "We want a modern website for our clothing brand. We need it ASAP. Budget is around 25k. Our customers are college students in Kolkata.";
-// Each cube sits in the outer margin on its side: xf is how far across that margin
-// it starts (0 = at the window edge, 1 = at the content column) and f is its size as a
-// share of the margin, so it shrinks with the margin instead of being clipped away.
 const CUBES = [
-  { side: "l", xf: 0.45, f: 0.9, y: 6, sp: 0.35, c: "cy", d: 26, b: 0, m: 0 },
-  { side: "r", xf: 0.45, f: 0.62, y: 14, sp: 0.12, c: "cw", d: 40, b: 0, m: 0 },
-  { side: "l", xf: 0.3, f: 0.42, y: 28, sp: 0.5, c: "cy", d: 22, b: 0, m: 0 },
-  { side: "r", xf: 0.34, f: 0.34, y: 44, sp: 0.8, c: "ck", d: 34, b: 5, m: 1 },
-  { side: "l", xf: 0.4, f: 0.5, y: 52, sp: 0.3, c: "cy", d: 30, b: 0, m: 0 },
-  { side: "r", xf: 0.26, f: 0.28, y: 66, sp: 0.6, c: "cw", d: 24, b: 0, m: 0 },
-  { side: "l", xf: 0.42, f: 0.75, y: 78, sp: 1, c: "cw", d: 46, b: 7, m: 1 },
-  { side: "r", xf: 0.3, f: 0.3, y: 88, sp: 0.45, c: "ck", d: 28, b: 2, m: 1 },
-  { side: "l", xf: 0.2, f: 0.22, y: 96, sp: 0.7, c: "cy", d: 20, b: 3, m: 1 },
+  { x: 58, y: 6, s: 64, sp: 0.35, c: "cy", d: 26, b: 0 },
+  { x: 76, y: 14, s: 170, sp: 0.12, c: "cw", d: 40, b: 0 },
+  { x: 90, y: 3, s: 80, sp: 0.5, c: "cy", d: 22, b: 0 },
+  { x: 84, y: 56, s: 120, sp: 0.8, c: "ck", d: 34, b: 5, m: 1 },
+  { x: 66, y: 44, s: 90, sp: 0.3, c: "cy", d: 30, b: 0 },
+  { x: 48, y: 74, s: 60, sp: 0.6, c: "cw", d: 24, b: 0 },
+  { x: 92, y: 88, s: 190, sp: 1, c: "cw", d: 46, b: 7, m: 1 },
+  { x: 4, y: 82, s: 74, sp: 0.45, c: "ck", d: 28, b: 2, m: 1 },
+  { x: 30, y: 30, s: 46, sp: 0.7, c: "cy", d: 20, b: 3, m: 1 },
 ];
 const FACES = [
-  "rotateY(0deg) translateZ(calc(var(--e) / 2))",
-  "rotateY(180deg) translateZ(calc(var(--e) / 2))",
-  "rotateY(90deg) translateZ(calc(var(--e) / 2))",
-  "rotateY(-90deg) translateZ(calc(var(--e) / 2))",
-  "rotateX(90deg) translateZ(calc(var(--e) / 2))",
-  "rotateX(-90deg) translateZ(calc(var(--e) / 2))",
+  "rotateY(0deg) translateZ(calc(var(--s) / 2))",
+  "rotateY(180deg) translateZ(calc(var(--s) / 2))",
+  "rotateY(90deg) translateZ(calc(var(--s) / 2))",
+  "rotateY(-90deg) translateZ(calc(var(--s) / 2))",
+  "rotateX(90deg) translateZ(calc(var(--s) / 2))",
+  "rotateX(-90deg) translateZ(calc(var(--s) / 2))",
 ];
 function Scene() {
   const refs = useRef<(HTMLDivElement | null)[]>([]);
@@ -1289,11 +1328,10 @@ function Scene() {
           key={i}
           className={"cwrap" + (c.m ? " hide-sm" : "")}
           style={{
-            ...(c.side === "l"
-              ? { left: "calc((var(--g) - var(--e)) * " + c.xf + ")" }
-              : { right: "calc((var(--g) - var(--e)) * " + c.xf + ")" }),
+            left: c.x + "vw",
             top: c.y + "vh",
-            ["--f" as any]: c.f,
+            width: c.s,
+            height: c.s,
             filter: c.b ? "blur(" + c.b + "px)" : undefined,
           }}
         >
@@ -1305,7 +1343,7 @@ function Scene() {
           >
             <div
               className={"cube " + c.c}
-              style={{ animationDuration: c.d + "s", animationDelay: "-" + i * 4 + "s" }}
+              style={{ animationDuration: c.d + "s", animationDelay: "-" + i * 4 + "s", ["--s" as any]: c.s + "px" }}
             >
               {FACES.map((t, k) => (
                 <i key={k} className={"face f" + (k >> 1)} style={{ transform: t }} />
@@ -1781,20 +1819,14 @@ h1,h2,.logo,.n b,.qn,.bignum{font-family:var(--head);font-stretch:125%;font-weig
 .top nav button{font:inherit;letter-spacing:inherit;text-transform:inherit;background:none;border:0;padding:0;color:var(--ink);opacity:.7;cursor:pointer}
 .top nav button:hover,.top nav button.cur{opacity:1}
 .scene{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;
-  /* The cubes are decoration and they live in the outer margins by layout, not by
-     masking. --g is the width of that margin: the space outside the 1240px content
-     column plus the column's own side padding. Every cube is sized from --g and placed
-     inside it, so nothing readable or tappable ever has one behind it, and no cube is
-     ever cut away. (A mask here used to blank the whole layer below about 1300px wide.) */
-  --g:calc(max(0px,(100vw - 1240px) / 2) + clamp(20px,4vw,56px))}
-.cwrap{position:absolute;perspective:700px;
-  /* A spinning cube paints about 1.6 times its own box once the perspective projects
-     its far corners, so the box is capped at a 1.6th of the margin, less a small gap.
-     --f only sets how big one cube is relative to the others. */
-  --e:clamp(14px,min(calc((var(--g) - 26px) / 1.6),calc((var(--g) - 14px) * var(--f))),340px);
-  width:var(--e);height:var(--e)}
+  /* The cubes are decoration. They stay in the outer margins so they never sit
+     behind anything readable or tappable: the content column is capped at
+     1240px, so everything inside that width is masked out. */
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(50% - 660px),transparent calc(50% - 620px),transparent calc(50% + 620px),#000 calc(50% + 660px),#000 100%);
+  mask-image:linear-gradient(90deg,#000 0,#000 calc(50% - 660px),transparent calc(50% - 620px),transparent calc(50% + 620px),#000 calc(50% + 660px),#000 100%)}
+.cwrap{position:absolute;perspective:700px}
 .mover{width:100%;height:100%;will-change:transform}
-.cube{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:spin linear infinite}
+.cube{position:relative;width:var(--s);height:var(--s);transform-style:preserve-3d;animation:spin linear infinite}
 .face{position:absolute;inset:0;border:1px solid var(--ink);backface-visibility:visible}
 .cube.cw{--a:#F3F1EA;--b:#E3DFD3;--c:#F8F6F0}
 .cube.cy{--a:#FFB401;--b:#F3F1EA;--c:#D9BC36}
