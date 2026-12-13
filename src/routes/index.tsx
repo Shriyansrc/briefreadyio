@@ -338,6 +338,15 @@ function Tool({ auto }: { auto: boolean }) {
       setTab("final");
     });
   }
+  // The title is the question, so a new title means the section has to be answered
+  // again. The reply is cached per title, so retyping a title costs nothing.
+  function refillOnTitle(i: number) {
+    const sec = (fin ?? [])[i];
+    if (!sec || !sec.custom) return;
+    const title = (sec.area || "").trim();
+    if (!title || title === fillTitle.current[i]) return;
+    void fillInto(fin ?? [], i);
+  }
   function addSection() {
     const next = addCustomSection(fin ?? []);
     focusSec.current = next.length - 1;
@@ -348,6 +357,7 @@ function Tool({ auto }: { auto: boolean }) {
   // The section fills itself when it is added. One AI call per section: the reply
   // is kept by title and facts, so the same section is never asked twice.
   const filled = useRef<Record<string, string>>({});
+  const fillTitle = useRef<Record<number, string>>({});
   const [fillIdx, setFillIdx] = useState<number | null>(null);
   const [fillErr, setFillErr] = useState("");
   const fillFn = useServerFn(fillSection);
@@ -361,6 +371,7 @@ function Tool({ auto }: { auto: boolean }) {
       return;
     }
     const key = title + "|" + facts.length + "|" + facts.slice(0, 40);
+    fillTitle.current[i] = title;
     const had = filled.current[key];
     if (had) {
       setFin((prev) => updateSection(prev && prev.length === list.length ? prev : list, i, { text: had }));
@@ -1144,6 +1155,7 @@ function Tool({ auto }: { auto: boolean }) {
                                 }
                               }}
                               onChange={(e) => setFin(updateSection(fin, i, { area: e.target.value }))}
+                              onBlur={() => refillOnTitle(i)}
                             />
                           ) : (
                             <h3>{b.area}</h3>
