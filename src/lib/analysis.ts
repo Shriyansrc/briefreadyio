@@ -551,6 +551,8 @@ export const SAMPLES: { label: string; text: string }[] = [
 export interface FinSec {
   area: string;
   text: string;
+  /** A section the person added themselves, so it can be renamed and removed. */
+  custom?: boolean;
 }
 const MONTHS = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
 const BUDGET_RE =
