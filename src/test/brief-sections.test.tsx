@@ -40,6 +40,13 @@ describe("Custom brief sections", () => {
     expect(txt.indexOf("LAUNCH NOTES")).toBeGreaterThan(txt.indexOf("DELIVERABLES"));
   });
 
+  it("stamps the approval date into the exported brief", () => {
+    const txt = briefToText("Zara site", base, new Date(2026, 11, 13), "13/12/2026");
+
+    expect(txt.split("\n")[2]).toBe("Approved by the client on 13/12/2026");
+    expect(briefToText("Zara site", base, new Date(2026, 11, 13))).not.toContain("Approved by the client");
+  });
+
   it("still prints a custom section that was left empty as To be confirmed", () => {
     expect(briefToText("Zara site", addCustomSection(base))).toContain("CUSTOM SECTION\nTo be confirmed");
   });
