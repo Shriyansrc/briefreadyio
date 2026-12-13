@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addCustomSection, briefToText, removeSection, updateSection } from "@/lib/brief-text";
+import { addCustomSection, briefToText, factsFor, removeSection, updateSection } from "@/lib/brief-text";
 import type { FinSec } from "@/lib/analysis";
 
 const base: FinSec[] = [
@@ -50,5 +50,18 @@ describe("Custom brief sections", () => {
 
   it("still prints a custom section that was left empty as To be confirmed", () => {
     expect(briefToText("Zara site", addCustomSection(base))).toContain("CUSTOM SECTION\nTo be confirmed");
+  });
+
+  it("gives the AI only the facts the brief already established", () => {
+    const list: FinSec[] = [
+      { area: "Budget", text: "- 25k" },
+      { area: "Platform", text: "- To be confirmed" },
+      { area: "Custom section", text: "", custom: true },
+    ];
+    const facts = factsFor(list, 2);
+    expect(facts).toContain("Budget: 25k");
+    expect(facts).not.toContain("To be confirmed");
+    expect(facts).not.toContain("Custom section");
+    expect(factsFor(list, 0)).not.toContain("Budget");
   });
 });
