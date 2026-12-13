@@ -166,6 +166,9 @@ function Tool({ auto }: { auto: boolean }) {
   const [draft, setDraft] = useState("");
   const [fin, setFin] = useState<FinSec[] | null>(null);
   const [editFin, setEditFin] = useState(false);
+  // What the client signed off: the date, and a fingerprint of the brief as it
+  // stood, so an edit after approval is visible instead of silently passed off.
+  const [approval, setApproval] = useState<{ at: string; sig: string } | null>(null);
   const [sid, setSid] = useState(0);
   const [hist, setHist] = useState<any[]>([]);
   const [ov, setOv] = useState<Overrides>(EMPTY_OVERRIDES);
@@ -202,6 +205,7 @@ function Tool({ auto }: { auto: boolean }) {
       setReplies(Array.isArray(s.replies) ? s.replies : []);
       setFin(Array.isArray(s.fin) ? s.fin : null);
       setFtitle(typeof s.ftitle === "string" ? s.ftitle : null);
+      setApproval(s.approval && typeof s.approval.at === "string" ? s.approval : null);
       setName(typeof s.name === "string" ? s.name : "");
       setSid(typeof s.sid === "number" ? s.sid : Date.now());
       setTab(s.tab && typeof s.tab === "string" ? s.tab : "review");
@@ -210,8 +214,8 @@ function Tool({ auto }: { auto: boolean }) {
   }, []);
   useEffect(() => {
     if (!hydrated || !source) return;
-    saveSession({ text, source, name, qs, dl, done, replies, fin, ftitle, tab, sid, brief, briefGen: briefGen.current });
-  }, [hydrated, text, source, name, qs, dl, done, replies, fin, ftitle, tab, sid, brief]);
+    saveSession({ text, source, name, qs, dl, done, replies, fin, ftitle, tab, sid, brief, briefGen: briefGen.current, approval });
+  }, [hydrated, text, source, name, qs, dl, done, replies, fin, ftitle, tab, sid, brief, approval]);
   // A signed-in account carries the saved requests and the remembered corrections,
   // so they follow the person to another browser. Signed out, nothing changes.
   useEffect(() => {
@@ -249,12 +253,12 @@ function Tool({ auto }: { auto: boolean }) {
   }, [acct, demoSession, hist, ov]);
   useEffect(() => {
     if (!sid || !analysis) return;
-    const rec = { id: sid, ts: Date.now(), name, text: source, qs: qs.map((q) => q.text), replies, fin, ftitle };
+    const rec = { id: sid, ts: Date.now(), name, text: source, qs: qs.map((q) => q.text), replies, fin, ftitle, approval };
     const sameText = (x: any) => (x.text || "").trim() === (rec.text || "").trim();
     const h = [rec, ...loadHist().filter((x: any) => x.id !== sid && !sameText(x))];
     saveHist(h);
     setHist(h.slice(0, 12));
-  }, [qs, replies, fin, name, sid, ftitle]); // eslint-disable-line
+  }, [qs, replies, fin, name, sid, ftitle, approval]); // eslint-disable-line
   function restore(h: any) {
     const a = analyseWithOverrides(h.text, ov);
     setText(h.text);
@@ -271,6 +275,7 @@ function Tool({ auto }: { auto: boolean }) {
     setReplies(h.replies || []);
     setFin(h.fin || null);
     setFtitle(h.ftitle ?? null);
+    setApproval(h.approval && typeof h.approval.at === "string" ? h.approval : null);
     setSid(h.id);
     setTab("review");
     setRunId((r) => r + 1);
@@ -292,6 +297,7 @@ function Tool({ auto }: { auto: boolean }) {
     setReplies(n);
     setDraft("");
     setFin(finalFor(source, n));
+    setApproval(null);
     setEditFin(false);
   }
   const finTitle = (ftitle ?? "").trim() || name.trim() || suggestTitle(source);
@@ -323,7 +329,7 @@ function Tool({ auto }: { auto: boolean }) {
       .map((d) => `[${done[d.id] ? "x" : " "}] ${d.label}${d.ok ? "" : " (To be confirmed)"}`)
       .join("\n") +
     "\n\nAgree this list with the client before starting.";
-  function run(t = text) {
+  function run(t = text, then?: () => void) {
     if (t.trim().length < 15) {
       setHint("Paste a longer message first.");
       return;
@@ -342,6 +348,7 @@ function Tool({ auto }: { auto: boolean }) {
       setReplies([]);
       setFin(null);
       setFtitle(null);
+      setApproval(null);
       setEditFin(false);
       setSid(Date.now());
       setQs(
@@ -354,6 +361,7 @@ function Tool({ auto }: { auto: boolean }) {
       setTab("review");
       setRunId((x) => x + 1);
       setTimeout(() => out.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+      then?.();
     }, 600);
   }
   // One path for every correction: save it, re-run the analysis, refresh what depends on it.
@@ -912,6 +920,7 @@ function Tool({ auto }: { auto: boolean }) {
                             const n = replies.filter((_, j) => j !== i);
                             setReplies(n);
                             setFin(finalFor(source, n));
+                            setApproval(null);
                           }}
                         >
                           Remove
