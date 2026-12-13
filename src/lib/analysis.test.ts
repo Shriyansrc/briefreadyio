@@ -5,8 +5,11 @@ import {
   applyOverrides,
   questionsFor,
   finalFor,
+  briefFor,
+  deliverablesFor,
   pointKey,
   detectLanguage,
+  EXAMPLE,
   EMPTY_OVERRIDES,
 } from "./analysis";
 import { encodePayload, decodePayload, payloadFromInput, answersToReplies } from "./share";
@@ -121,5 +124,66 @@ describe("client answer links", () => {
 
   it("returns null for a junk payload", () => {
     expect(decodePayload("not-a-real-payload")).toBeNull();
+  });
+});
+
+// The messy dental brief from the walk-through: a greeting, a self-introduction,
+// a complaint, a dependency date and the real deadline.
+const DENTAL = [
+  "Hi, this is Dr. Menon from Smile Dental in Koramangala. We want a new website, our old one looks very outdated and patients keep calling us on WhatsApp to ask the same questions. It should look modern and premium, like the big dental chains but we are only one clinic. We need it fast, maybe two weeks? We also want online appointment booking, our Google reviews showing on the site, and a separate page for every treatment we offer. Our photographer will send the photos later. Please share a quote.",
+].join(" ");
+const DENTAL_ANSWER =
+  "Budget is 1.2 lakh, fixed. We need it live by 20 January 2027 for our new clinic opening. Patients are mostly families in Koramangala and HSR, age 25 to 50. Modern means like Apollo Dental and Clove Dental sites, lots of white space, our own photos. Premium means it should not look cheap. About 8 treatment pages plus home, about, contact and booking. Our photographer sends photos by 5 January. I will approve the final design.";
+
+describe("a messy client message", () => {
+  const fin = finalFor(DENTAL, [DENTAL_ANSWER]);
+  const sec = (area: string) => fin.find((f) => f.area === area)!.text;
+
+  it("keeps a dependency date out of the deadline", () => {
+    const timeline = sec("Budget and exact timeline");
+    expect(timeline).toContain("Deadline: 20 January 2027");
+    expect(timeline).not.toContain("5 January");
+    expect(timeline).toContain("Budget: 1.2 lakh");
+  });
+
+  it("summarises the want, not the greeting or the sign-off", () => {
+    const summary = sec("Project summary and goals");
+    expect(summary).toContain("Deliver a new website.");
+    expect(summary).toContain("Smile Dental in Koramangala");
+    expect(summary).not.toContain("This is Dr.");
+    expect(summary).not.toContain("Please share a quote");
+  });
+
+  it("does not split a name on a title abbreviation", () => {
+    const a = analyse(DENTAL);
+    expect(a.points.some((p) => p.quote.includes("Menon"))).toBe(false);
+    expect(a.points.some((p) => /^This is Dr\.?$/.test(p.quote))).toBe(false);
+    expect(questionsFor(a).map((q) => q.text)).not.toContain("Can you give us one concrete detail for this?");
+  });
+
+  it("lists the scope instead of pasting the client's sentence", () => {
+    const scope = briefFor(analyse(DENTAL)).find((x) => x.area === "Scope: pages and features")!.text;
+    expect(scope.split("\n")).toEqual([
+      "- New website",
+      "- Online appointment booking",
+      "- Our Google reviews showing on the site",
+      "- Separate page for every treatment we offer",
+    ]);
+  });
+
+  it("keeps budget, deadline and approver out of the deliverables", () => {
+    const labels = deliverablesFor(DENTAL, analyse(DENTAL)).map((d) => d.label);
+    expect(labels.some((l) => /^(?:Budget|Deadline|Decision maker):/.test(l))).toBe(false);
+    expect(labels).toContain("Designed and built pages, with the exact page list agreed");
+  });
+
+  it("leaves the built-in clothing sample as it was", () => {
+    const good = finalFor(EXAMPLE, []);
+    expect(good.find((f) => f.area === "Project summary and goals")!.text).toContain(
+      "Deliver a modern website for the client's clothing brand.",
+    );
+    const timeline = good.find((f) => f.area === "Budget and exact timeline")!.text;
+    expect(timeline).toContain("Budget: around 25k");
+    expect(timeline).toContain("Deadline: As soon as possible");
   });
 });

@@ -183,6 +183,55 @@ const AREAS: Area[] = [
 const escapeRe = (k: string) => k.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 const B_START = "(?<![\\p{L}\\p{N}])";
 const B_END = "(?![\\p{L}\\p{N}])";
+
+/**
+ * A full stop after one of these is not the end of a sentence. Without this,
+ * "This is Dr. Menon from Smile Dental" became two fragments, the name was
+ * marked unclear, and that became a question sent back to the client.
+ */
+const ABBREV_END =
+  /(?:\b(?:dr|mr|mrs|ms|mx|prof|rev|sr|jr|st|rd|ave|blvd|no|vs|etc|inc|ltd|pvt|co|corp|dept|fig|approx|est|min|max|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.|\b(?:e\.g|i\.e|viz|a\.m|p\.m|u\.s|u\.k)\.)$/i;
+
+/** Split text into sentences, keeping the offsets, without breaking on titles and abbreviations. */
+export function splitSentences(text: string): { s: string; start: number; end: number }[] {
+  const out: { s: string; start: number; end: number }[] = [];
+  const re = /[^.!?\n\u0964]+[.!?\u0964]?/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const raw = m[0];
+    const t = raw.trim();
+    if (!t) continue;
+    const start = m.index + raw.indexOf(t);
+    const prev = out[out.length - 1];
+    // merge across a decimal point too, so "1.2 lakh" stays one sentence
+    const decimal = !!prev && /\d\.$/.test(prev.s) && /^\d/.test(t);
+    if (prev && (decimal || ABBREV_END.test(prev.s))) {
+      prev.s = (prev.s + (decimal ? "" : " ") + t).replace(/\s+/g, " ").trim();
+      prev.end = start + t.length;
+    } else out.push({ s: t, start, end: start + t.length });
+  }
+  return out;
+}
+
+/**
+ * A greeting, a self-introduction or a sign-off says nothing about the work.
+ * It must never become the project summary or a question for the client.
+ */
+export function isNoiseSentence(sentence: string): boolean {
+  const t = sentence
+    .trim()
+    .replace(/^(?:hi|hiya|hello|hey|dear|namaste|namaskar|good (?:morning|afternoon|evening))[\s,!.]*/i, "")
+    .trim();
+  if (!t) return true;
+  if (/^(?:this is|i am|i'm|my name is|we are called|we're called)\b/i.test(t)) return true;
+  if (
+    /^(?:thanks?(?: you)?|thank you|many thanks|regards|best regards|warm regards|kind regards|cheers|bye|talk soon|looking forward|please let (?:me|us) know|let (?:me|us) know|get back to (?:me|us)|please (?:share|send|give)(?: (?:me|us))?(?: a| your| the)? (?:quote|quotation|proposal|estimate|pricing|price))\b/i.test(
+      t,
+    )
+  )
+    return true;
+  return false;
+}
 /** Build the vague-word matcher. Devanagari has no \\b, so boundaries are letter-based lookarounds. */
 export function buildVagueRe(extra: string[] = []) {
   const keys = [
@@ -210,14 +259,10 @@ export function analyse(text: string, opts: { customVague?: string[] } = {}): An
     });
   }
   const points: Point[] = [];
-  const sentRe = /[^.!?\n\u0964]+[.!?\u0964]?/g;
   let n = 0;
-  while ((m = sentRe.exec(text))) {
-    const raw = m[0];
-    const q = raw.trim();
+  for (const { s: q, start, end } of splitSentences(text)) {
     if (q.length < 4) continue;
-    const start = m.index + raw.indexOf(q);
-    const end = start + q.length;
+    if (isNoiseSentence(q)) continue;
     const vs = vague.filter((v) => v.start >= start && v.end <= end);
     const area = AREAS.find((a) => a.hit.test(q));
     n++;
@@ -313,10 +358,43 @@ export function questionsFor(a: Analysis): Question[] {
   const o = { High: 0, Medium: 1, Low: 2 };
   return out.sort((x, y) => o[x.priority] - o[y.priority]);
 }
+const SCOPE_AREA = "Scope: pages and features";
+const SCOPE_PROBLEM =
+  /\b(?:outdated|old one|keeps? calling|keep calling|same questions?|problem|broken|slow|cheap|bad|not working)\b/i;
+/** Turn confirmed scope sentences into the list of things to build, not the raw paragraph. */
+export function scopeItems(quotes: string[]): string[] {
+  const out: string[] = [];
+  for (const q of quotes) {
+    let t = q.trim();
+    const w = t.match(
+      /\b(?:we|i)(?:\s+also)?(?:\s+would)?\s+(?:want|need|would like|'d like|are looking for|require)\s+(?:to\s+)?(.+)$/i,
+    );
+    if (w) t = w[1];
+    const items = t
+      .split(/[,;]|\s+and\s+|\s+plus\s+/i)
+      .map((x) =>
+        x
+          .replace(/^(?:also|plus|including|with|and|a|an|the|our|their)\s+/i, "")
+          .replace(/[.!?]+$/, "")
+          .trim(),
+      )
+      .filter((x) => x.length > 2 && !SCOPE_PROBLEM.test(x));
+    for (const it of items) {
+      const line = cap(it);
+      if (!out.some((y) => y.toLowerCase() === line.toLowerCase())) out.push(line);
+    }
+  }
+  return out;
+}
 export function briefFor(a: Analysis): { area: string; text: string }[] {
   const by = new Map<string, string[]>();
   for (const p of a.points) if (p.status === "Confirmed") by.set(p.area, [...(by.get(p.area) ?? []), p.quote]);
   const rows = AREAS.map((ar) => ({ area: ar.name, text: (by.get(ar.name) ?? []).join(" ") }));
+  const scope = rows.find((r) => r.area === SCOPE_AREA);
+  if (scope) {
+    const items = scopeItems(by.get(SCOPE_AREA) ?? []);
+    if (items.length) scope.text = items.map((i) => "- " + i).join("\n");
+  }
   return rows;
 }
 export interface Deliv {
@@ -406,14 +484,6 @@ export function deliverablesFor(text: string, a: Analysis): Deliv[] {
         seen.add(it);
         out.push({ label: it, src: '"' + sent.trim().slice(0, 90) + '"', ok: pt?.status === "Confirmed" });
       }
-  }
-  for (const ar of ["Budget", "Deadline", "Decision maker"]) {
-    const p = a.points.find((x) => x.area === ar && x.status === "Confirmed");
-    out.unshift({
-      label: ar + ": " + (p ? p.quote : "To be confirmed"),
-      src: p ? '"' + p.quote.slice(0, 90) + '"' : "Not stated in the message",
-      ok: !!p,
-    });
   }
   for (const it of DELIV_STANDARD)
     out.push({ label: it, src: "Not stated in the message. A usual item to agree.", ok: false });
@@ -526,6 +596,35 @@ const DATE_PICK = new RegExp(
 );
 const COLOR_RE =
   /\b(?:(?:dark|light|deep|bright|pastel)\s+)?(?:black|white|green|blue|red|yellow|orange|purple|pink|grey|gray|brown|cream|beige|terracotta|gold|silver|navy|teal|maroon)\b/gi;
+/**
+ * A date in the message is not automatically the delivery deadline. "Our
+ * photographer sends photos by 5 January" is a dependency, not the deadline.
+ * Score each clause and only accept one that is about the delivery itself.
+ */
+const DATE_DEP =
+  /\b(?:sends?|send|shares?|share|suppl(?:y|ies)|provides?|gives?|receives?|gets? back|photo(?:s|grapher)?|logo|content|copy|assets?|feedback|approv\w*|sign[ -]?off|invoice|deposit|payment)\b/i;
+const DATE_STRONG =
+  /\b(?:live|launch(?:es|ed|ing)?|go[ -]?live|deadline|due|ready|deliver(?:y|ed|s)?|finish(?:ed)?|complet(?:e|ed|ion)|hand[ -]?over|sign[ -]?off|opening)\b/i;
+const DATE_MED = /\b(?:need(?:ed|s)?|want(?:ed|s)?|requir(?:e|ed|es)|must be|should be)\b/i;
+export function deadlineIn(sentence: string): { text: string; score: number } | null {
+  let best: { text: string; score: number } | null = null;
+  for (const clause of sentence.split(/\s*(?:,|;|\band\b|\bso\b|\bbut\b|\bthen\b)\s*/i)) {
+    const m = clause.match(DATE_PICK);
+    if (!m) continue;
+    if (/^\s*\d+\s*k\b/i.test(m[1])) continue;
+    let score = DATE_STRONG.test(clause) ? 2 : DATE_MED.test(clause) ? 1 : 0;
+    if (DATE_DEP.test(clause)) score -= 2;
+    const text = cap(
+      m[1]
+        .replace(/^(?:in|by|before)\s+(?=\d{1,2}\s|[a-z]+\s+\d)/i, "")
+        .replace(/^(by|before|end of)\s+/i, "$1 ")
+        .replace(/^in\s+(?=[a-z]{3,}\b)/i, "")
+        .trim(),
+    );
+    if (!best || score > best.score) best = { text, score };
+  }
+  return best && best.score > 0 ? best : null;
+}
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const VERB_S: Record<string, string> = {
   run: "runs",
@@ -566,13 +665,13 @@ function third(t: string) {
   );
   return cap(r.trim().replace(/[.!?]+$/, "")) + ".";
 }
+const PROBLEM_CLAUSE =
+  /\b(?:old|outdated|currently|right now|looks?|looked|keeps?|gets?|isn't|is not|doesn't|does not|no longer|but|because|since)\b/i;
 const list = (a: string[]) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "");
 const uniq = (a: string[]) => a.filter((x, i) => a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
 function sentencesOf(t: string, from: string) {
-  return t
-    .replace(/\r/g, "")
-    .split(/(?<=[.!?])\s+|\n+/)
-    .map((x) => x.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, "").trim())
+  return splitSentences(t.replace(/\r/g, ""))
+    .map((x) => x.s.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, "").trim())
     .filter((x) => x.length > 3)
     .map((x) => ({ s: x, from }));
 }
@@ -638,20 +737,37 @@ export function finalFor(req: string, replies: string[]): FinSec[] {
     return m.length > 0;
   };
   const queue: { s: string; from: string }[] = [];
+  const dropped: { s: string; from: string }[] = [];
   [
     ["request", [req]],
     ["client answer", replies],
   ].forEach(([from, texts]) =>
     (texts as string[]).forEach((tx) =>
       sentencesOf(tx, from as string).forEach((x) => {
+        if (isNoiseSentence(x.s)) {
+          // "This is Dr. Menon from Smile Dental in Koramangala." is not a goal,
+          // but who the client is belongs in the brief.
+          const intro = x.s.match(
+            /\bfrom\s+((?:[A-Z][\w&.'-]*\s*){1,4}?)(?:\s+in\s+([A-Z][\w.'-]*(?:\s+[A-Z][\w.'-]*)?))?[.!?]*$/,
+          );
+          if (intro && x.from === "request") {
+            const biz = intro[1].trim().replace(/[.,]$/, "");
+            const place = intro[2] ? intro[2].trim().replace(/[.,]$/, "") : "";
+            F.ctx.push("Context: The client is " + biz + (place ? " in " + place : "") + ".");
+          }
+          dropped.push(x);
+          return;
+        }
         const parts = x.s.split(/,\s*(?=(?:like|similar to|inspired by)\b)/i);
         parts.forEach((p) => queue.push({ s: p.trim(), from: x.from }));
       }),
     ),
   );
+  if (!queue.length && dropped.length) queue.push(dropped[0]);
   const vre = new RegExp(vagueRe.source, "i");
   const answerText = replies.join(" ").toLowerCase();
   let first = true;
+  let deadlineScore = 0;
   const leftovers: { s: string; from: string }[] = [];
   for (const q of queue) {
     let s = q.s.replace(/^(?:hi|hello|hey)\b[,!]?\s*/i, "").replace(/^(?:ok(?:ay)?|sure|also)[,]?\s+/i, "");
@@ -662,8 +778,16 @@ export function finalFor(req: string, replies: string[]): FinSec[] {
     if (first && isReq) {
       first = false;
       const g = s.match(/^(?:we|i)\s+(?:want|need|would like|'d like|are looking for)\s+(?:to\s+)?(.*)$/i);
-      F.goal = g ? "Deliver " + third(g[1]) : third(s);
-      if (g) F.goal = F.goal.replace(/^Deliver (\w)/, (_, c) => "Deliver " + c.toLowerCase());
+      if (g) {
+        // "a new website, our old one looks very outdated" is a want plus a
+        // complaint. The want is the goal; the complaint is context.
+        const cut = g[1].split(/,\s*/);
+        const rest = cut.slice(1).join(", ");
+        const problem = cut.length > 1 && PROBLEM_CLAUSE.test(rest);
+        F.goal = "Deliver " + third(problem ? cut[0] : g[1]);
+        F.goal = F.goal.replace(/^Deliver (\w)/, (_, c) => "Deliver " + c.toLowerCase());
+        if (problem) leftovers.push({ s: cap(rest.replace(/[.!?]+$/, "")) + ".", from: q.from });
+      } else F.goal = third(s);
       // budget, date and other facts may also sit in the same sentence; keep going
       claimed = true;
     }
@@ -727,15 +851,15 @@ export function finalFor(req: string, replies: string[]): FinSec[] {
         claimed = true;
       }
     }
-    // deadline
-    if ((m = s.match(DATE_PICK)) && !/^\s*\d+\s*(?:k)\b/i.test(m[1])) {
-      F.deadline = m[1]
-        .replace(/^(?:in|by|before)\s+(?=\d{1,2}\s|[a-z]+\s+\d)/i, "")
-        .replace(/^(by|before|end of)\s+/i, "$1 ")
-        .replace(/^in\s+(?=[a-z]{3,}\b)/i, "");
-      F.deadline = cap(F.deadline.trim());
+    // deadline: only a date about the delivery itself, and never a later,
+    // weaker date overwriting a stronger one already found
+    const dl = deadlineIn(s);
+    if (dl && dl.score > deadlineScore) {
+      deadlineScore = dl.score;
+      F.deadline = dl.text;
       claimed = true;
-    } else if (/\basap\b|as soon as possible|urgent|quickly/i.test(s) && !F.deadline) {
+    }
+    if (!F.deadline && /\basap\b|as soon as possible|urgent|quickly/i.test(s)) {
       F.deadline = "As soon as possible";
       claimed = true;
     }
