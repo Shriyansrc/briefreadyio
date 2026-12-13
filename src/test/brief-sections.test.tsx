@@ -41,9 +41,10 @@ describe("Custom brief sections", () => {
   });
 
   it("stamps the approval date into the exported brief", () => {
-    const txt = briefToText("Zara site", base, new Date(2026, 11, 13), "13/12/2026");
+    const txt = briefToText("Zara site", base, new Date(2026, 11, 13), new Date(2026, 11, 13));
 
-    expect(txt.split("\n")[2]).toBe("Approved by the client on 13/12/2026");
+    expect(txt.split("\n")[1]).toBe("13 December 2026");
+    expect(txt.split("\n")[2]).toBe("Approved by the client on 13 December 2026");
     expect(briefToText("Zara site", base, new Date(2026, 11, 13))).not.toContain("Approved by the client");
   });
 
