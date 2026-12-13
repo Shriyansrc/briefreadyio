@@ -6,20 +6,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { sharpenQuestions, fillSection } from "@/lib/analyse.functions";
 import { AccountControl } from "@/components/auth-provider";
 import {
-  analyse,
-  analyseWithOverrides,
-  questionsFor,
-  briefFor,
-  deliverablesFor,
-  extractFor,
-  finalFor,
-  suggestTitle,
-  EXAMPLE,
-  SAMPLES,
-  loadOverrides,
-  saveOverrides,
-  pointKey,
-  EMPTY_OVERRIDES,
+  analyse, analyseWithOverrides, questionsFor, briefFor, deliverablesFor, extractFor, finalFor, suggestTitle,
+  EXAMPLE, SAMPLES, loadOverrides, saveOverrides, pointKey, EMPTY_OVERRIDES,
 } from "@/lib/analysis";
 import { addCustomSection, removeSection, updateSection, briefToText, formatDate, factsFor } from "@/lib/brief-text";
 import { answerLink, replyLink, decodePayload, payloadFromInput, answersToReplies } from "@/lib/share";
@@ -211,13 +199,7 @@ function Tool({ auto }: { auto: boolean }) {
       const b = Array.isArray(s.brief) && s.brief.length ? s.brief : briefFor(a);
       setBrief(b);
       briefGen.current = Array.isArray(s.briefGen) && s.briefGen.length ? s.briefGen : briefFor(a);
-      setQs(
-        Array.isArray(s.qs)
-          ? s.qs
-          : questionsFor(a)
-              .slice(0, 8)
-              .map((q) => ({ ...q, id: nid.current++ })),
-      );
+      setQs(Array.isArray(s.qs) ? s.qs : questionsFor(a).slice(0, 8).map((q) => ({ ...q, id: nid.current++ })));
       setDl(Array.isArray(s.dl) ? s.dl : deliverablesFor(s.source, a).map((d) => ({ ...d, id: nid.current++ })));
       setDone(s.done && typeof s.done === "object" ? s.done : {});
       setReplies(Array.isArray(s.replies) ? s.replies : []);
@@ -232,22 +214,7 @@ function Tool({ auto }: { auto: boolean }) {
   }, []);
   useEffect(() => {
     if (!hydrated || !source) return;
-    saveSession({
-      text,
-      source,
-      name,
-      qs,
-      dl,
-      done,
-      replies,
-      fin,
-      ftitle,
-      tab,
-      sid,
-      brief,
-      briefGen: briefGen.current,
-      approval,
-    });
+    saveSession({ text, source, name, qs, dl, done, replies, fin, ftitle, tab, sid, brief, briefGen: briefGen.current, approval });
   }, [hydrated, text, source, name, qs, dl, done, replies, fin, ftitle, tab, sid, brief, approval]);
   // A signed-in account carries the saved requests and the remembered corrections,
   // so they follow the person to another browser. Signed out, nothing changes.
@@ -286,17 +253,7 @@ function Tool({ auto }: { auto: boolean }) {
   }, [acct, demoSession, hist, ov]);
   useEffect(() => {
     if (!sid || !analysis) return;
-    const rec = {
-      id: sid,
-      ts: Date.now(),
-      name,
-      text: source,
-      qs: qs.map((q) => q.text),
-      replies,
-      fin,
-      ftitle,
-      approval,
-    };
+    const rec = { id: sid, ts: Date.now(), name, text: source, qs: qs.map((q) => q.text), replies, fin, ftitle, approval };
     const sameText = (x: any) => (x.text || "").trim() === (rec.text || "").trim();
     const h = [rec, ...loadHist().filter((x: any) => x.id !== sid && !sameText(x))];
     saveHist(h);
@@ -406,7 +363,13 @@ function Tool({ auto }: { auto: boolean }) {
   const finTitle = (ftitle ?? "").trim() || name.trim() || suggestTitle(source);
   const approved = !!approval && approval.sig === JSON.stringify(fin);
   const editing = editFin && !approved;
-  const finText = () => briefToText(finTitle, fin, new Date(), approved && approval ? new Date(approval.at) : null);
+  const finText = () =>
+    briefToText(
+      finTitle,
+      fin,
+      new Date(),
+      approved && approval ? new Date(approval.at) : null,
+    );
   function downloadFin() {
     const u = URL.createObjectURL(new Blob([finText()], { type: "text/plain" }));
     const l = document.createElement("a");
@@ -486,12 +449,7 @@ function Tool({ auto }: { auto: boolean }) {
     briefGen.current = fresh;
     setQs((cur) => {
       const mine = cur.filter((q) => q.area === "Added" && q.text.trim());
-      return [
-        ...questionsFor(a)
-          .slice(0, 8)
-          .map((q) => ({ ...q, id: nid.current++ })),
-        ...mine,
-      ];
+      return [...questionsFor(a).slice(0, 8).map((q) => ({ ...q, id: nid.current++ })), ...mine];
     });
     setDl((cur) => {
       const fresh2 = deliverablesFor(source, a);
@@ -546,10 +504,7 @@ function Tool({ auto }: { auto: boolean }) {
     setReplies(all);
     setFin(finalFor(source, all));
     setReplyIn("");
-    setImported(
-      got.length +
-        (got.length === 1 ? " answer added from the client's link." : " answers added from the client's link."),
-    );
+    setImported(got.length + (got.length === 1 ? " answer added from the client's link." : " answers added from the client's link."));
     setTab("final");
   }
   const flash = (k: string) => {
@@ -798,12 +753,7 @@ function Tool({ auto }: { auto: boolean }) {
                           placeholder="Add a vague word it missed, e.g. snazzy"
                           aria-label="Add a vague word"
                         />
-                        <button
-                          className="link"
-                          type="button"
-                          onClick={addVagueWord}
-                          disabled={newVague.trim().length < 2}
-                        >
+                        <button className="link" type="button" onClick={addVagueWord} disabled={newVague.trim().length < 2}>
                           Add vague word
                         </button>
                         {(Object.keys(ov.labels).length > 0 || ov.vague.length > 0) && (
@@ -817,9 +767,7 @@ function Tool({ auto }: { auto: boolean }) {
                         {acct && demoSession
                           ? "Signed in as the demo account. This is a sample session: your requests and corrections stay in this browser and are not saved to the account."
                           : acct
-                            ? "Signed in as " +
-                              acct +
-                              ". Your corrections and past requests are saved to this account, so they follow you to another browser."
+                            ? "Signed in as " + acct + ". Your corrections and past requests are saved to this account, so they follow you to another browser."
                             : "Saved in this browser. Sign in from the header to keep them with your account instead."}
                       </p>
                     </div>
@@ -1702,7 +1650,12 @@ function AnswerPage({ mode, payload }: { mode: "answer" | "reply"; payload: stri
             <button
               className="link"
               type="button"
-              onClick={() => copy(ask.q.map((q, i) => i + 1 + ". " + q + "\n" + (answers[i] || "")).join("\n\n"), done)}
+              onClick={() =>
+                copy(
+                  ask.q.map((q, i) => (i + 1) + ". " + q + "\n" + (answers[i] || "")).join("\n\n"),
+                  done,
+                )
+              }
             >
               Copy as plain text
             </button>
