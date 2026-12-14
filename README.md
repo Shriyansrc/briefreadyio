@@ -9,10 +9,10 @@ Live app: https://briefreadyio.lovable.app
 ## What it does
 
 1. **Review**: highlights the client's message. Specific details are marked as confirmed, vague words ("modern", "simple", "fast") as unclear, and areas nobody mentioned (budget, deadline, audience, scope, look and brand, platform, content and assets, decision maker, success measure) as missing.
-2. **Brief**: a draft brief built only from what the client wrote. Anything unknown says "To be confirmed". Nothing is invented.
+2. **Brief**: a draft brief built only from what the client wrote. Anything unknown says "To be confirmed". Nothing is invented. You can edit any section, add a section of your own, or remove one, and the export carries the same sections in the same order.
 3. **Questions**: a ranked list of questions to send back, each with a reason. Add, edit or remove them.
 4. **Deliverables**: a checklist of what to build, with the client's own wording as evidence.
-5. **Final brief**: paste the client's answers and get a structured brief (summary and goals, deliverables, target audience, budget and exact timeline, brand and competitor context, constraints). Each fact appears once, missing items say "Not given". Editable title, Download .txt, Save as PDF, Copy.
+5. **Final brief**: paste the client's answers and get a structured brief (summary and goals, deliverables, target audience, budget and exact timeline, brand and competitor context, constraints). Each fact appears once, missing items say "Not given". Editable title, Download .txt, Save as PDF, Copy. **Client approved** stamps the brief with the date and locks that version; a later edit is flagged rather than passed off as approved.
 6. **AI second opinion (optional)**: one button sends the message to an AI service to sharpen the questions. It only runs when pressed. The rule-based result is complete without it.
 
 ### Accounts
@@ -35,7 +35,7 @@ Everything is saved in the browser, including the whole session, so a refresh do
 
 The analysis is rule-based and runs in the browser: vague-word detection, detail detection (numbers, dates, names, lists), area matching and a slot-based brief builder. The optional AI step calls a TanStack Start server function (`src/lib/analyse.functions.ts`) that uses the Lovable AI gateway.
 
-The analysis itself is pure TypeScript in `src/lib/analysis.ts` (no React, no DOM), which is what the unit tests exercise. Link encoding for the client answer page lives in `src/lib/share.ts`.
+The analysis itself is pure TypeScript in `src/lib/analysis.ts` (no React, no DOM), which is what most of the unit tests exercise; the rest cover the auth screens, the brief sections and routing. See `TESTING.md` for the current numbers. Link encoding for the client answer page lives in `src/lib/share.ts`.
 
 ## Stack
 
