@@ -1,58 +1,51 @@
 # Testing
 
-Two layers: unit tests on the analysis path (`npm test`), and the journeys below, run by hand in a browser against the dev server at desktop width and at 390px.
+Two layers: an automated suite on the analysis, the brief and the accounts, and journeys run by hand in a browser.
 
 ```bash
 npm install
-npm test          # Vitest, 15 tests
-npm run dev       # http://localhost:8080
+npm test           # Vitest, 38 tests in 4 files
+npx tsc --noEmit   # type check
+npm run build      # production build
 ```
 
-## Unit tests - `src/lib/analysis.test.ts`
+Results on commit `c507361` (14 December 2026): **38 tests in 4 files, all passing**, about three seconds. Type check clean, production build completes.
 
-All passing (15 tests, `npx vitest run`, Node 22.23.5).
+## Automated tests
 
-| Area | What it pins down |
-| --- | --- |
-| Vague words | "modern" in a sentence makes that point Unclear and the reason quotes the word; a word the user added (`snazzy`) is picked up on the next request. |
-| Hinglish | A Hinglish message is detected as Hinglish, "jaldi" and "thoda" are flagged, and "Budget 25 hazar" stays a Confirmed budget while "Paisa kam hai" produces a budget question. |
-| Hindi | Devanagari input is detected as Hindi and "जल्दी" / "थोड़ा" are flagged. |
-| Corrections | A label change is applied, the reason says the user changed it, and the same vague word in a *different* sentence is corrected too. A settled point stops generating a question. Empty overrides are a no-op. |
-| Final brief | "because of a winter sale" produces "Context: A winter sale", never "Of a winter sale"; an unstated budget says "not given"; a pasted answer lands in the brief. |
-| Answer links | A question set round-trips through the link, a reply's answers come back in order, empty answers are dropped, junk payloads return null. |
+Vitest 4 with Testing Library in jsdom.
 
-## Journeys run in the browser (Chromium, dev server)
+| File                               | Tests | What it pins down                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/lib/analysis.test.ts`         | 23    | Vague words make a point Unclear and the reason quotes the word; a word the user adds ("snazzy") is picked up on the next request. Hinglish is detected and "jaldi" / "thoda" are flagged; a Hinglish budget stays Confirmed while "Paisa kam hai" produces a budget question. Devanagari input is detected and "जल्दी" / "थोड़ा" are flagged. A label change is applied, the reason says the user changed it, and the same vague word in a different sentence is corrected too; a settled point stops generating a question; empty overrides are a no-op. Deadline extraction takes the delivery, not a dependency. The brief writer keeps "because of a winter sale" as "Context: A winter sale" and an unstated budget as "not given". Answer links round-trip a question set and a reply's answers, drop empty answers and return null on junk payloads. |
+| `src/test/auth-screen.test.tsx`    | 7     | Sign in, sign up, reset, the demo box, and the confirmation email note on the sign-up screen.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `src/test/brief-sections.test.tsx` | 7     | Custom sections, the export, the written date ("13 December 2026"), and the exact facts handed to the AI, including that a placeholder is never handed to it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `src/test/app-routing.test.tsx`    | 1     | The app renders and routes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
-| # | Journey | Result |
-| --- | --- | --- |
-| 1 | Paste a Hinglish message, Analyse | Detected language: Hinglish; 2 confirmed, 2 unclear, 6 missing; "jaldi" and "thoda" flagged. Pass |
-| 2 | Click "Confirmed" on the unclear Deadline point | Label flips, counts move to 2/2/6, questions and deliverables rebuild, `briefready.overrides.v1` holds `deadline|jaldi`. Pass |
-| 3 | Add a vague word ("snazzy") | Stored in the override list, re-analysis keeps the earlier correction. Pass |
-| 4 | Hard refresh after analysing and answering | Analysis, source text, answers and final brief all restored from `briefready.session.v2`. Pass |
-| 5 | Create client answer link, open it in a second tab | Question page renders all 7 questions, no account, no server call. Pass |
-| 6 | Answer the questions, create the reply link, paste it back | "7 answers added from the client's link"; budget 40,000 rupees, audience and assets appear in the final brief. Pass |
-| 7 | Winter-sale wording | Brief shows "Context: A winter sale." Pass |
-| 8 | Empty input / "hi" | Refused with "Paste a longer message first." Pass |
-| 9 | Junk input ("asdkj qwpoe zxcmn") | Analyses to 1 unclear + 9 missing, no crash. Pass |
-| 10 | Very long paste (120 sentences) | Completes, 120 unclear, no freeze. Pass |
-| 11 | Script-injection string in the message | Rendered as text, `window.__pwned` never set. Pass |
-| 12 | Double-click Analyse | One analysis, no duplicate state. Pass |
-| 13 | Mobile 390px: saved-request chips | Stacked, no overlap, Forget buttons reachable, no horizontal scroll. Pass |
-| 14 | Mobile 390px: tab strip | Wraps to two rows, "Deliverables 15" and "Final brief" fully visible, nothing clipped. Pass |
-| 15 | Mobile 390px: label buttons and share box | Label buttons fit inside the viewport (right edge 378 of 390), share box readable. Pass |
-| 16 | Mobile 390px: background cubes | Hidden below 560px and `pointer-events: none` at every width. Pass |
+## Journeys run by hand
 
-## Accounts (12 Dec 2026)
+Re-checked on the live site (`briefreadyio.lovable.app`) on 14 December 2026:
 
-| # | Journey | Result |
-| --- | --- | --- |
-| 17 | Sign in as the demo account from the sign-in screen | Signs in, header shows the email, tool unchanged. Pass |
-| 18 | Save a request and a correction while signed in, reload | Request and correction come back from the account. Pass |
-| 19 | Signed-out journey, start to final brief | Identical to before, no wall, no prompt. Pass |
-| 20 | Client answer link opened signed out | Opens and answers with no account. Pass |
+| #   | Journey                        | Result                                                                                                                                                                                                              |
+| --- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Load the example brief         | 58 words, 3 confirmed, 4 unclear, 3 never mentioned, 11 deliverables, 8 questions. Pass                                                                                                                             |
+| 2   | Analyse a Hinglish message     | Detected as Hinglish with the note that Hinglish and Hindi vague words are checked as well as English; "jaldi" (deadline), "thoda" and "kam" (budget), "accha" (look and brand) flagged, areas marked from it. Pass |
+| 3   | Add a section on the Brief tab | Section added, editable, removable, included in the brief; unknowns read "To be confirmed". Pass                                                                                                                    |
+| 4   | Edit the box after analysing   | The page says the results are for the message that was analysed and the box holds a newer draft. Pass                                                                                                               |
+| 5   | Sign-in screen                 | Demo account with a fill button, Continue with Google, Continue with Lovable, email and password, forgot password. Pass                                                                                             |
+| 6   | Client answer link panel       | "Ask the client without an account" offers a link to create and a path to add their answers, with the note that nothing is stored on a server. Pass, but the generated link itself was not opened in this pass      |
+
+Run in earlier rounds on earlier builds, kept for the record and **not re-run for this submission**, so the counts measured then do not apply to the current build:
+
+- Paste a Hinglish message and analyse; click a label button and watch the counts, questions and deliverables rebuild; add a vague word and re-analyse.
+- Hard refresh after analysing and answering: analysis, source text, answers and final brief restored from `briefready.session.v2`.
+- Create a client answer link, open it in a second tab, answer the questions, create the reply link, paste it back into the final brief.
+- Wording: the winter-sale context line; an empty input refused with "Paste a longer message first."; junk input analysed without a crash; a 120 sentence paste completing; a script-injection string rendered as text with no script run; a double-click on Analyse producing one analysis.
+- Mobile at 390px: saved-request chips, the tab strip, the label buttons and the share box, and the background cubes hidden below 560px.
+- Accounts: sign in as the demo account; save a request and a correction while signed in and reload; the signed-out journey start to final brief; a client answer link opened signed out.
 
 ## Not covered yet
 
-- No automated end-to-end suite; the journeys above are scripted with Puppeteer but not committed as a test run.
+- No automated end-to-end suite. The journeys above are run by hand, not committed as a test run.
 - Safari and Firefox were not exercised.
 - The AI second opinion was not re-tested against the live gateway in this round.
